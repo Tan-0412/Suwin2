@@ -249,6 +249,17 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
   .frow.span2,.frow.span3{grid-column:span 1;}
   .sum-grid{grid-template-columns:1fr 1fr;}
 }
+/* รายงานการขาย: ตัวใหญ่ อ่านง่ายเมื่อส่งเป็นภาพ และไม่ตัดข้อความ */
+#page-sales{max-width:1048px;}
+.sales-warn{background:#fff4e5;border:1.5px solid #e8a020;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.7;color:#7a4a00;}
+.sum-table.sales-table{table-layout:fixed;min-width:0;}
+.sum-table.sales-table th,.sum-table.sales-table td{overflow:visible;text-overflow:clip;padding:9px 2px;white-space:normal;border-color:#b4c2da;}
+.sum-table.sales-table th{font-size:18px;font-weight:800;}
+.sum-table.sales-table td{font-size:23px;font-weight:700;}
+.sum-table.sales-table td.name-cell{font-size:21px;white-space:nowrap;padding:9px 10px;}
+.sum-table.sales-table .row-team td{font-size:19px;}
+.sum-table.sales-table .row-grand td{font-size:25px;}
+.sum-table.sales-table .td-zero{color:#9aa4b5;font-weight:500;}
 </style>
 </head>
 <body>
@@ -506,6 +517,8 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
       </div>
     </div>
   </div>
+  <div id="salesWarnSmall"></div>
+  <div id="salesWarnBig"></div>
   <div class="card">
     <div class="card-hdr" style="background:linear-gradient(135deg,#1a5276,#2471a3);align-items:flex-start;">
       <div><h2>รายงานการขาย — ฝ่ายขายรถเล็ก</h2></div>
@@ -811,7 +824,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 
 <div id="mModelCodeDropdown" style="display:none;position:fixed;background:#fff;border:1.5px solid var(--primary3);border-radius:9px;max-height:260px;overflow-y:auto;z-index:9000;box-shadow:0 8px 32px rgba(26,58,107,0.18);font-family:'Sarabun',sans-serif;"></div>
 
-<script src="app.js?v=20261223"></script>
+<script src="app.js?v=20261223c"></script>
 <script src="line-share.js"></script>
 </body>
 </html>

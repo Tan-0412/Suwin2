@@ -2204,12 +2204,17 @@ function _salesModel1(r) {
   return found ? String(found['รุ่นรถ1']).trim() : '';
 }
 
+// รุ่นนี้เป็นของอีกฝ่ายหรือไม่ (เช่น 3T ห้ามอยู่ในตารางรถเล็ก)
+function _salesOtherDept(dept, m1) {
+  return SALES_DEPTS.some(d => d !== dept && d.order.some(o => _salesNorm(o) === _salesNorm(m1)));
+}
+
 // คอลัมน์รุ่น (รุ่นรถ1 จากชีต Model) ของแต่ละฝ่าย
 function _salesColumns(dept) {
   const cols = new Map();
   (meta.model||[]).forEach(m => {
     const m1 = String(m['รุ่นรถ1']||'').trim();
-    if (!m1) return;
+    if (!m1 || _salesOtherDept(dept, m1)) return;
     const group = String(m['ฝ่าย'] || ((meta.isuzu||[]).find(i => _salesNorm(i['รุ่นรถ']) === _salesNorm(m['รุ่นรถ']))||{})['กลุ่มรถ'] || '');
     const mine = group ? group.includes(dept.key) : dept.order.some(o => _salesNorm(o) === _salesNorm(m1));
     if (mine && !cols.has(_salesNorm(m1))) cols.set(_salesNorm(m1), m1);
@@ -2260,6 +2265,19 @@ function renderSalesDept(dept, allRows, curYM, today) {
 
   const people = scList.map(s => ({ name:s['ที่ปรึกษาการขาย'], team:s['ทีม']||'(ไม่ระบุ)', ..._salesRowsForSC(s['ที่ปรึกษาการขาย'], allRows, curYM) }));
 
+  // รายการที่รุ่นเป็นของอีกฝ่าย (ลงชื่อ SC ผิด) จะไม่นับในตารางนี้ และแจ้งเตือนให้แก้
+  const wrong = new Map();
+  people.forEach(p => ['bk','rs'].forEach(k => {
+    p[k] = p[k].filter(r => {
+      const m1 = _salesModel1(r);
+      if (!m1 || !_salesOtherDept(dept, m1)) return true;
+      wrong.set(r._row || r, `${p.name} · ${r['ชื่อลูกค้า']||'—'} · ${m1} · จอง ${r['วันที่จอง']||'—'}`);
+      return false;
+    });
+  }));
+  document.getElementById('salesWarn'+dept.suffix).innerHTML = wrong.size
+    ? `<div class="sales-warn">⚠️ ${dept.name}: มี ${wrong.size} รายการที่รุ่นรถเป็นของอีกฝ่าย จึงไม่นับในตาราง กรุณาตรวจชื่อ SC (รถใหญ่ใช้ชื่อที่มี . ต่อท้าย)<br>${[...wrong.values()].map(escHtml).join('<br>')}</div>` : '';
+
   // เพิ่มคอลัมน์ให้รุ่นที่มียอดจริงแต่ยังไม่อยู่ในรายการ และ "อื่นๆ" สำหรับคันที่จับคู่รุ่นไม่ได้
   const cols = _salesColumns(dept);
   let hasOther = false;
@@ -2304,11 +2322,11 @@ function renderSalesDept(dept, allRows, curYM, today) {
   });
 
   const n = Math.max(cols.length, 1);
-  const hdr = cls => cols.length ? cols.map(c => `<th class="${cls}">${escHtml(c)}</th>`).join('') : `<th class="${cls}">—</th>`;
+  const hdr = cls => cols.length ? cols.map(c => `<th class="${cls}">${escHtml(c).replace(/,/g,',<wbr>')}</th>`).join('') : `<th class="${cls}">—</th>`;
   if (!cols.length) { bodyEl.innerHTML = '<div class="empty">ไม่มีข้อมูลรุ่นรถ (ตรวจสอบคอลัมน์ รุ่นรถ1 ในชีต Model)</div>'; return; }
-  bodyEl.innerHTML = `<table class="sum-table sales-table"><colgroup><col style="width:16%;">${classes.map(()=>`<col style="width:${(84/classes.length).toFixed(3)}%;">`).join('')}</colgroup><thead>
-    <tr><th rowspan="2" class="th-carry" style="text-align:left;">SC</th><th colspan="${n+1}" class="th-bk">ยอดจอง (ยกมา + เดือนนี้)</th><th colspan="${n+1}" class="th-rs">ปล่อยเดือนนี้</th></tr>
-    <tr>${hdr('th-bk')}<th class="th-total">รวมจอง</th>${hdr('th-rs')}<th class="th-rs rs-total-col" style="font-size:11px;">รวมปล่อย</th></tr>
+  bodyEl.innerHTML = `<table class="sum-table sales-table" style="width:${220 + 66*classes.length}px;"><colgroup><col style="width:220px;">${classes.map(()=>'<col style="width:66px;">').join('')}</colgroup><thead>
+    <tr><th rowspan="2" class="th-carry" style="text-align:left;">ที่ปรึกษาการขาย (SC)</th><th colspan="${n+1}" class="th-bk">ยอดจอง (ยกมา + เดือนนี้)</th><th colspan="${n+1}" class="th-rs">ปล่อยเดือนนี้</th></tr>
+    <tr>${hdr('th-bk')}<th class="th-total">รวม<br>จอง</th>${hdr('th-rs')}<th class="th-rs rs-total-col">รวม<br>ปล่อย</th></tr>
   </thead><tbody>${tbody}</tbody><tfoot><tr class="row-grand"><td class="name-cell">รวมทั้งหมด</td>${sumCells(grand)}</tr></tfoot></table>`;
 }
 
@@ -2318,18 +2336,20 @@ function printSalesReport() {
     *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}
     .sales-block{page-break-inside:avoid;margin-bottom:14px;}
     .sales-block h3{margin:0 0 6px;color:#1a3a6b;font-size:11pt;}
-    .sum-table{table-layout:fixed;}
-    .sum-table th,.sum-table td{border:1px solid #b8c4da;padding:4px 3px;font-size:8.5pt;}
-    .sum-table th{color:#000!important;}
+    .sum-table{table-layout:fixed;width:100%!important;min-width:0!important;}
+    .sum-table col{width:auto!important;}.sum-table col:first-child{width:20%!important;}
+    .sum-table th,.sum-table td{border:1px solid #8c9bb8;padding:4px 3px;font-size:13pt;font-weight:700;}
+    .sum-table th{color:#000!important;font-size:11.5pt;}
     .sum-table .th-carry{background:#aed6f1!important;}.sum-table .th-bk{background:#fad7a0!important;}
     .sum-table .th-total{background:#a9cce3!important;}.sum-table .th-rs{background:#a9dfbf!important;}
     .sum-table .name-cell{text-align:left;font-weight:600;}
     .sum-table .td-total{background:#d6eaf8!important;font-weight:700;}
     .sum-table .rs-total-col{background:#a9dfbf!important;font-weight:700;}
-    .sum-table .td-zero{color:#bbb;}
+    .sum-table .td-zero{color:#999;}
+    .sum-table td.name-cell{white-space:nowrap;}
     .sum-table .row-team td{background:#c8b3e0!important;text-align:left;font-weight:700;}
     .sum-table .row-team-total td{background:#d6eaf8!important;font-weight:700;}
-    .sum-table tfoot tr.row-grand td{background:#5b3d8c!important;color:#fff!important;font-weight:700;font-size:10pt;}
+    .sum-table tfoot tr.row-grand td{background:#5b3d8c!important;color:#fff!important;font-weight:700;font-size:14pt;}
   </style>`;
   const blocks = SALES_DEPTS.map(d => `<div class="sales-block"><h3>📊 ${d.name}</h3>${document.getElementById('salesBody'+d.suffix).innerHTML}</div>`).join('');
   openPrint(window._salesTitle, window._salesDate, style + blocks);
