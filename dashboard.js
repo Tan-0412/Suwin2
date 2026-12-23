@@ -89,12 +89,12 @@
     const isMux = r => String(_salesModel1(r) || r['รุ่นรถ'] || '').toUpperCase().includes('MU-X');
     const useFc = small && fcReady();
 
-    const cards = (title, c, n, list) => `<h4>แหล่งที่มา${title}</h4><div class="db-src">` + SRC.map(([s, key], i) => {
+    // แถว = ที่มาลูกค้า, คอลัมน์ = คาดจอง / จองยกมา / จองใหม่
+    const cards = (title, c, n, list) => `<h4>แหล่งที่มา${title}</h4><div class="db-scroll"><table class="db-table db-srct"><thead><tr><th>ที่มา</th><th>คาดจอง</th><th>จองยกมา</th><th>จองใหม่ <small>(ในเดือน)</small></th></tr></thead><tbody>` + SRC.map(([s, key], i) => {
       const ebk = key && list ? list.reduce((a, x) => a + x[key], 0) : '—';
-      const rows = [['คาดจอง', ebk], ['จองยกมา', c.filter(r => srcOf(r) === s).length],
-        ['จองใหม่ <small>(ในเดือน)</small>', n.filter(r => srcOf(r) === s).length]];
-      return `<div class="s${i}"><h5>${s}</h5>${rows.map(([l, v]) => `<p><span>${l}</span><b>${v}</b></p>`).join('')}</div>`;
-    }).join('') + '</div>';
+      const vals = [ebk, c.filter(r => srcOf(r) === s).length, n.filter(r => srcOf(r) === s).length];
+      return `<tr class="s${i}"><td>${s}</td>${vals.map(v => `<td class="${v && v !== '—' ? '' : 'z'}">${v}</td>`).join('')}</tr>`;
+    }).join('') + '</tbody></table></div>';
 
     if (!small) return cards('', carry, nw, null);
     const note = useFc ? `คาดจอง: ${escHtml(fc.period.replace('ช่วงระหว่างวันที่', '').trim())}`
@@ -125,7 +125,8 @@
   function render() {
     const body = $('dbBody');
     $('dbMonth').value = ym;
-    $('dbTitle').textContent = `แดชบอร์ดการขาย (สาขา สุวินทวงศ์) ประจำเดือน ${thMonthYear(ym)}`;
+    $('dbPeriod').textContent = `ประจำเดือน ${thMonthYear(ym)}`;
+    $('dbAsOf').textContent = `ข้อมูล ณ วันที่ ${thDateFull(new Date())}`;
     if (!allBookings.length || !meta.sc.length) { body.innerHTML = '<div class="empty">กำลังโหลดข้อมูล หรือยังไม่มีข้อมูล</div>'; return; }
     const groups = SALES_DEPTS.map(d => [d, meta.sc.filter(s => (s['ฝ่าย'] || '').includes(d.key))
       .sort((a, b) => (a['ทีม'] || '').localeCompare(b['ทีม'] || '', 'th') || parseInt(a['ลำดับ'] || 99) - parseInt(b['ลำดับ'] || 99))

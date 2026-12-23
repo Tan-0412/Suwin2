@@ -17,9 +17,8 @@
         const el = document.querySelector('#dbBody .db-dept.' + s);
         // กว้างคงที่ตอนแคป ภาพจึงครบแม้ส่งจากมือถือ (แดชบอร์ดวาดใหม่เองเมื่อเปิดอีกครั้ง)
         el.style.width = '760px';
-        el.querySelectorAll('.db-src').forEach(g => { g.style.gridTemplateColumns = 'repeat(4,minmax(0,1fr))'; });
-        const title = byId('dbTitle').textContent, asOf = 'ณ วันที่ ' + thDateFull(new Date());
-        return { el, label: 'แดชบอร์ด · ' + name, stamp: title + ' · ' + asOf, caption: k === 0 ? '📊 ' + title + '\n' + asOf : '' };
+        const month = 'ประจำเดือน ' + thMonthYear(byId('dbMonth').value), asOf = 'ณ วันที่ ' + thDateFull(new Date());
+        return { el, label: 'รายงานสรุปการขาย · ' + name, stamp: { month, asOf }, caption: k === 0 ? '📊 รายงานสรุปการขาย (สาขาสุวินทวงศ์) ' + month + '\n' + asOf : '' };
       }) },
     // ── กลุ่มใหม่: สรุปรายงานประจำเดือน (สร้างตารางตามแบบฟอร์ม ไม่ต้องเปิดแท็บ) ──
     { id:'m_bk',  grp:'🗓️ สรุปรายงานประจำเดือน', label:'สรุปรายงานลูกค้าจอง (รถเล็ก + รถใหญ่ ส่งทั้งชุด)', special:'monthly', kind:'booking', depts:['เล็ก','ใหญ่'] },
@@ -467,7 +466,13 @@
 
   async function capture(el, stamp, fillDate, fitTable) {
     let bar = null, undoFill = null;
-    if (stamp) {   // แถบกรอบวันที่มุมขวาบน (ใส่ชั่วคราวระหว่างแคป)
+    if (stamp && stamp.month) {   // หัวรายงาน: ชื่อซ้าย เดือนขวา เส้นใต้เส้นเดียว (ใส่ชั่วคราวระหว่างแคป)
+      bar = document.createElement('div');
+      bar.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:6px 0 14px;margin-bottom:14px;border-bottom:3px solid #1c3766;background:#fff;line-height:1.4;';
+      bar.innerHTML = `<div><div style="font-size:14px;font-weight:600;color:#5b6577;">สาขาสุวินทวงศ์</div><div style="font-size:30px;font-weight:800;color:#1c3766;">รายงานสรุปการขาย</div></div>
+        <div style="text-align:right;"><div style="font-size:18px;font-weight:700;color:#1c3766;">${esc(stamp.month)}</div><div style="font-size:14px;color:#5b6577;">ข้อมูล ${esc(stamp.asOf)}</div></div>`;
+      el.insertBefore(bar, el.firstChild);
+    } else if (stamp) {   // แถบกรอบวันที่มุมขวาบน (ใส่ชั่วคราวระหว่างแคป)
       bar = document.createElement('div');
       bar.style.cssText = 'text-align:right;padding:6px 10px 8px;background:#fff;';
       bar.innerHTML = '<span style="display:inline-block;border:1.5px solid #000;padding:4px 16px;font-size:16px;font-weight:700;color:#000;background:#fff;">' + esc(stamp) + '</span>';
