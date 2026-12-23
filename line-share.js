@@ -11,6 +11,16 @@
   // ── รายการรายงานที่เลือกส่งได้ (แก้/เพิ่มได้ที่นี่) ──
   // els() คืน [{el, label}] = ส่วนของหน้าที่จะแคปเป็นรูป 1 รูปต่อ 1 รายการ
   const UNITS = [
+    { id:'dash', grp:'🏠 แดชบอร์ด', label:'ฝ่ายขายรถเล็กและรถใหญ่ (ฝ่ายละ 1 ภาพ)', tab:'dashboard', body:'dbBody',
+      prepare:() => dashForecastReady(),
+      els:() => [['Small','ฝ่ายขายรถเล็ก'], ['Big','ฝ่ายขายรถใหญ่']].map(([s, name], k) => {
+        const el = document.querySelector('#dbBody .db-dept.' + s);
+        // กว้างคงที่ตอนแคป ภาพจึงครบแม้ส่งจากมือถือ (แดชบอร์ดวาดใหม่เองเมื่อเปิดอีกครั้ง)
+        el.style.width = '760px';
+        el.querySelectorAll('.db-src').forEach(g => { g.style.gridTemplateColumns = 'repeat(4,minmax(0,1fr))'; });
+        const title = byId('dbTitle').textContent, asOf = 'ณ วันที่ ' + thDateFull(new Date());
+        return { el, label: 'แดชบอร์ด · ' + name, stamp: title + ' · ' + asOf, caption: k === 0 ? '📊 ' + title + '\n' + asOf : '' };
+      }) },
     // ── กลุ่มใหม่: สรุปรายงานประจำเดือน (สร้างตารางตามแบบฟอร์ม ไม่ต้องเปิดแท็บ) ──
     { id:'m_bk',  grp:'🗓️ สรุปรายงานประจำเดือน', label:'สรุปรายงานลูกค้าจอง (รถเล็ก + รถใหญ่ ส่งทั้งชุด)', special:'monthly', kind:'booking', depts:['เล็ก','ใหญ่'] },
     { id:'m_rel', grp:'🗓️ สรุปรายงานประจำเดือน', label:'สรุปรายงานปล่อยรถ (รถเล็ก + รถใหญ่ ส่งทั้งชุด)',   special:'monthly', kind:'release', depts:['เล็ก','ใหญ่'] },
@@ -574,6 +584,7 @@
         } else {
           if (curTab !== u.tab) { switchTab(u.tab); curTab = u.tab; }
           await waitReady(u);
+          if (u.prepare) await u.prepare();
           targets = u.els();
           if (u.intro) targets.forEach((t, k) => { t.caption = k === 0 ? u.intro(dateStr) : ''; });   // ข้อความนำ ส่งพร้อมภาพแรก
           if (u.stamp) targets.forEach(t => { t.stamp = 'ณ วันที่ ' + dateStr; });

@@ -6,7 +6,14 @@
 
   let fc = null, fcError = '';
   const SRC = [['เพจบริษัท','company'],['เพจส่วนตัว','own'],['Lead TIS',null],['อื่นๆ','other']];
-  async function loadForecast() {
+  let fcLoading = null;
+  // ใช้คำขอเดิมถ้ากำลังโหลดอยู่ หน้าจะได้ไม่ถูกวาดซ้ำระหว่างแคปภาพ
+  function loadForecast() {
+    fcLoading = fcLoading || fetchForecast().finally(() => { fcLoading = null; });
+    return fcLoading;
+  }
+  window.dashForecastReady = async () => { await loadForecast(); if (fcError) throw new Error('ดึงชีทคาดจองไม่ได้: ' + fcError); };
+  async function fetchForecast() {
     try {
       const res = await callGS({ action: 'getForecast' });
       fc = res.data || null;
