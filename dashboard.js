@@ -4,6 +4,17 @@
   const $ = id => document.getElementById(id);
   let ym = formatDateInput(new Date()).slice(0, 7);
 
+  let fc = null, fcError = '';
+  const SRC = [['เพจบริษัท','company'],['เพจส่วนตัว','own'],['Lead TIS',null],['อื่นๆ','other']];
+  async function loadForecast() {
+    try {
+      const res = await callGS({ action: 'getForecast' });
+      fc = res.data || null;
+      fcError = fc ? '' : (res.message || 'Apps Script ยังไม่ได้ Deploy เวอร์ชันใหม่');
+    } catch (e) { fc = null; fcError = e.message; }
+    if ($('page-dashboard').classList.contains('active')) render();
+  }
+
   window.toggleRepMenu = () => $('repMenu').classList.toggle('open');
   const baseSwitch = switchTab;
   switchTab = function (tab) {
@@ -12,36 +23,79 @@
     const isRep = REPORTS.includes(tab);
     $('tab-reports').classList.toggle('active', isRep);
     $('tab-reports').textContent = (isRep ? $('tab-' + tab).textContent : '📊 รายงาน') + ' ▾';
-    if (tab === 'dashboard') render();
+    if (tab === 'dashboard') { render(); loadForecast(); }
   };
   const baseLoad = loadBookings;
   loadBookings = async function () {
     await baseLoad();
-    if ($('page-dashboard').classList.contains('active')) render();
+    if ($('page-dashboard').classList.contains('active')) { render(); loadForecast(); }
   };
   window.setDashMonth = v => { if (v) { ym = v; render(); } };
 
-  const KEYS = [['nw','จองใหม่'],['bk','จองค้างส่ง'],['old','ค้างเกิน 30 วัน'],['ers','คาดปล่อย'],['rs','ปล่อยแล้ว'],['cl','ยกเลิก']];
+  const KEYS = [['ebk','คาดจอง'],['nw','จองใหม่','(จองในเดือน)'],['sum','รวมยอดจอง'],['ers','คาดปล่อย'],['rs','ปล่อยแล้ว','(ในเดือน)'],['cl','ถอนจอง']];
+  const fcReady = () => !!fc && !!fc.pup[0] && 'other' in fc.pup[0] && fc.period.includes(thMonthYear(ym));
 
   function statsFor(dept, sc) {
     const name = sc['ที่ปรึกษาการขาย'];
     const own = r => { const m = _salesModel1(r); return !m || !_salesOtherDept(dept, m); };
-    const s = _salesRowsForSC(name, allBookings, ym);
     const mine = allBookings.filter(r => r['ที่ปรึกษาการขาย'] === name && own(r));
-    const bk = s.bk.filter(own);
-    const limit = Date.now() - 30 * 86400000;
+    const inMonth = d => !!d && !!parseThDate(d) && dateMatchMonth(d, ym);
+    const monthStart = new Date(ym + '-01T00:00:00').getTime();
+    const carry = mine.filter(r => { const t = parseThDate(r['วันที่จอง']); return t && t < monthStart && (isBK(r['สถานะ']) || isERS(r['สถานะ'])); });
+    const nw = mine.filter(r => inMonth(r['วันที่จอง']) && !isCL(r['สถานะ']) && !isEBK(r['สถานะ']) && !isPS(r['สถานะ']));
+    // คาดจอง/คาดปล่อย จากชีท (มีเฉพาะรถเล็ก) ไม่มีข้อมูล = null
+    const found = dept.suffix === 'Small' && fcReady()
+      ? [...fc.pup, ...fc.mux].filter(x => _ssKey(x.name) === _ssKey(name)) : [];
+    const fromSheet = k => found.length ? found.reduce((a, x) => a + x[k], 0) : null;
     return {
-      name, team: sc['ทีม'] || '(ไม่ระบุ)', bkRows: bk,
-      nw: mine.filter(r => dateMatchMonth(r['วันที่จอง'] || '-', ym) && !isCL(r['สถานะ']) && !isEBK(r['สถานะ']) && !isPS(r['สถานะ'])).length,
-      bk: bk.length,
-      old: bk.filter(r => { const t = parseThDate(r['วันที่จอง']); return t && t < limit; }).length,
-      ers: bk.filter(r => isERS(r['สถานะ'])).length,
-      rs: s.rs.filter(own).length,
-      cl: mine.filter(r => isCL(r['สถานะ']) && r['วันที่ยกเลิกจอง'] && dateMatchMonth(r['วันที่ยกเลิกจอง'], ym)).length,
+      name, team: sc['ทีม'] || '(ไม่ระบุ)', bkRows: [...carry, ...nw],
+      ebk: fromSheet('ebk'),
+      nw: nw.length,
+      carry: carry.length,
+      sum: carry.length + nw.length,
+      ers: fromSheet('ers'),
+      rs: mine.filter(r => inMonth(r['วันที่ปล่อย'])).length,
+      cl: mine.filter(r => isCL(r['สถานะ']) && inMonth(r['วันที่ยกเลิกจอง'])).length,
     };
   }
-  const total = list => Object.fromEntries(KEYS.map(([k]) => [k, list.reduce((a, p) => a + p[k], 0)]));
-  const cells = v => KEYS.map(([k]) => `<td class="${k}${v[k] ? '' : ' z'}">${v[k]}</td>`).join('');
+  const total = list => Object.fromEntries([...KEYS, ['carry']].map(([k]) =>
+    [k, list.length && list.every(p => p[k] === null) ? null : list.reduce((a, p) => a + (p[k] || 0), 0)]));
+  const cells = v => KEYS.map(([k]) => `<td class="${k}${v[k] ? '' : ' z'}">${v[k] ?? '—'}</td>`).join('');
+
+  // ตารางแหล่งที่มา: คาดจอง/คาดปล่อยจากชีท (เฉพาะรถเล็ก), รวมจอง/ปล่อยจากเว็บ
+  function sourceHtml(dept, people) {
+    const small = dept.suffix === 'Small';
+    const monthStart = new Date(ym + '-01T00:00:00').getTime();
+    const inMonth = d => !!d && !!parseThDate(d) && dateMatchMonth(d, ym);
+    const names = new Set(people.map(p => p.name));
+    const own = r => { const m = _salesModel1(r); return !m || !_salesOtherDept(dept, m); };
+    const mine = allBookings.filter(r => names.has(r['ที่ปรึกษาการขาย']) && own(r));
+    const booked = mine.filter(r => {
+      if (inMonth(r['วันที่จอง'])) return !isCL(r['สถานะ']) && !isEBK(r['สถานะ']) && !isPS(r['สถานะ']);
+      const t = parseThDate(r['วันที่จอง']);
+      return t && t < monthStart && (isBK(r['สถานะ']) || isERS(r['สถานะ']));
+    });
+    const released = mine.filter(r => inMonth(r['วันที่ปล่อย']));
+    const srcOf = r => SRC.slice(0, 3).some(x => x[0] === r['ที่มาลูกค้า']) ? r['ที่มาลูกค้า'] : 'อื่นๆ';
+    const isMux = r => String(_salesModel1(r) || r['รุ่นรถ'] || '').toUpperCase().includes('MU-X');
+    const useFc = small && fcReady();
+    const show = n => n === null ? '<td class="z">—</td>' : `<td${n ? '' : ' class="z"'}>${n}</td>`;
+
+    const table = (title, bk, rs, list) => {
+      const sumFc = k => list ? list.reduce((a, x) => a + x[k], 0) : null;
+      const count = (rows, s) => rows.filter(r => srcOf(r) === s).length;
+      const body = SRC.map(([s, key]) =>
+        `<tr><td>${s}</td>${show(key ? sumFc(key) : null)}${show(null)}${show(count(bk, s))}${show(count(rs, s))}</tr>`).join('');
+      return `<h4>แหล่งที่มา${title}</h4><div class="db-scroll"><table class="db-table db-src"><thead><tr><th>แหล่งที่มา</th><th>คาดจอง</th><th>คาดปล่อย</th><th>รวมยอดจอง</th><th>ปล่อยในเดือน</th></tr></thead>
+        <tbody>${body}<tr class="tm"><td>รวม</td>${show(sumFc('ebk'))}${show(sumFc('ers'))}${show(bk.length)}${show(rs.length)}</tr></tbody></table></div>`;
+    };
+    if (!small) return table('', booked, released, null);
+    const note = useFc ? `คาดการณ์: ${escHtml(fc.period.replace('ช่วงระหว่างวันที่', '').trim())}`
+      : fcError ? `ดึงชีทไม่ได้: ${escHtml(fcError)}` : 'คาดการณ์: รอข้อมูลของเดือนนี้';
+    return table(' P-UP', booked.filter(r => !isMux(r)), released.filter(r => !isMux(r)), useFc ? fc.pup : null) +
+      table(' MU-X', booked.filter(isMux), released.filter(isMux), useFc ? fc.mux : null) +
+      `<p class="db-note">${note} · รวมยอดจอง = ยกมา + จองในเดือน</p>`;
+  }
 
   function deptHtml(dept, people) {
     const t = total(people);
@@ -56,9 +110,9 @@
     const bars = Object.entries(models).sort((a, b) => b[1] - a[1]).map(([m, n]) =>
       `<div class="db-bar"><span>${escHtml(m)}</span><i><b style="width:${n / max * 100}%"></b></i><em>${n}</em></div>`).join('');
     return `<section class="card db-dept ${dept.suffix}"><h3>${dept.name}</h3>
-      <div class="db-kpis">${KEYS.map(([k, l]) => `<div class="${k}"><strong>${t[k]}</strong><span>${l}</span></div>`).join('')}</div>
+      <div class="db-kpis">${KEYS.map(([k, l, small]) => `<div class="${k}"><strong>${t[k] ?? '—'}</strong><span>${l}${small ? ` <small>${small}</small>` : ''}</span>${k === 'sum' ? `<small class="db-sub">(ยกมา <b>${t.carry}</b> + จองใหม่ <b>${t.nw}</b>)</small>` : ''}</div>`).join('')}</div>
       <div class="db-scroll"><table class="db-table"><thead><tr><th>ทีม / SC</th>${KEYS.map(k => `<th>${k[1]}</th>`).join('')}</tr></thead>${rows || ''}</table></div>
-      <h4>จองค้างส่ง แยกตามรุ่น</h4>${bars || '<div class="empty">ไม่มีข้อมูล</div>'}</section>`;
+      <h4>ยอดจองทั้งหมด (แยกตามรุ่น)</h4>${bars || '<div class="empty">ไม่มีข้อมูล</div>'}${sourceHtml(dept, people)}</section>`;
   }
 
   function render() {
@@ -78,6 +132,6 @@
     body.innerHTML = `<div class="card db-goal"><div><span>ปล่อยแล้วรวมสองฝ่าย</span><strong>${all.rs}${goal ? ' / ' + goal : ''} คัน</strong></div>
       ${goal ? `<i><b style="width:${Math.min(pct, 100)}%"></b></i><div><span>${pct}% ของเป้า</span><strong>${all.rs >= goal ? 'ถึงเป้าแล้ว' : 'ขาดอีก ' + (goal - all.rs) + ' คัน'}</strong></div>` : '<span>ยังไม่ได้ตั้งเป้าของเดือนนี้</span>'}</div>
       <div class="db-grid">${groups.map(g => deptHtml(...g)).join('')}</div>
-      <p class="db-note">จองค้างส่ง, คาดปล่อย และค้างเกิน 30 วัน นับจากสถานะปัจจุบัน · ค้างเกิน 30 วันนับถึงวันนี้</p>`;
+      <p class="db-note">รวมยอดจอง = ยกมา + จองใหม่ · คาดจองและคาดปล่อยมาจากชีทที่แชร์</p>`;
   }
 })();
