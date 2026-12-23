@@ -2239,16 +2239,16 @@ function _salesColumns(dept) {
   return [...cols.values()].sort((a,b) => rank(a) - rank(b));
 }
 
-// ยอดจอง = ยกมา + จองเดือนนี้ ที่ยังไม่ปล่อย (เกณฑ์สถานะเหมือนรายงานสรุปรวม) / ยอดปล่อย = วันที่ปล่อยในเดือน
+// เกณฑ์เดียวกับแดชบอร์ด: ยกมา = จองก่อนเดือนนี้ที่สถานะ BK/ERS
+// จองใหม่ = จองในเดือน (ปล่อยแล้วก็ยังนับ ไม่รวมถอนจอง คาดจอง มุ่งหวัง) / ยอดปล่อย = วันที่ปล่อยในเดือน
 function _salesRowsForSC(name, allRows, curYM) {
   const mine = allRows.filter(r => r['ที่ปรึกษาการขาย'] === name);
   const [y, m] = curYM.split('-').map(Number);
   const monthStart = new Date(y, m-1, 1).getTime();
-  const thisMonth = mine.filter(r => dateMatchMonth(r['วันที่จอง'], curYM) && !isCL(r['สถานะ']));
-  const carry = mine.filter(r => !dateMatchMonth(r['วันที่จอง'], curYM) && parseThDate(r['วันที่จอง']) < monthStart
-                                 && (isBK(r['สถานะ']) || isERS(r['สถานะ'])));
+  const inMonth = d => !!d && !!parseThDate(d) && dateMatchMonth(d, curYM);
   return {
-    bk: [...carry, ...thisMonth].filter(r => !r['วันที่ปล่อย']),
+    carry: mine.filter(r => { const t = parseThDate(r['วันที่จอง']); return t && t < monthStart && (isBK(r['สถานะ']) || isERS(r['สถานะ'])); }),
+    nw: mine.filter(r => inMonth(r['วันที่จอง']) && !isCL(r['สถานะ']) && !isEBK(r['สถานะ']) && !isPS(r['สถานะ'])),
     rs: mine.filter(r => r['วันที่ปล่อย'] && dateMatchMonth(r['วันที่ปล่อย'], curYM)),
   };
 }
@@ -2284,14 +2284,14 @@ function renderSalesDept(dept, allRows, curYM, today) {
   const people = scList.map(s => ({ name:s['ที่ปรึกษาการขาย'], team:s['ทีม']||'(ไม่ระบุ)', ..._salesRowsForSC(s['ที่ปรึกษาการขาย'], allRows, curYM) }));
 
   // ไม่นับรายการที่รุ่นรถเป็นของอีกฝ่าย
-  people.forEach(p => ['bk','rs'].forEach(k => {
+  people.forEach(p => ['carry','nw','rs'].forEach(k => {
     p[k] = p[k].filter(r => { const m1 = _salesModel1(r); return !m1 || !_salesOtherDept(dept, m1); });
   }));
 
   // เพิ่มคอลัมน์ให้รุ่นที่มียอดจริงแต่ยังไม่อยู่ในรายการ และ "อื่นๆ" สำหรับคันที่จับคู่รุ่นไม่ได้
   const cols = _salesColumns(dept);
   let hasOther = false;
-  people.forEach(p => [...p.bk, ...p.rs].forEach(r => {
+  people.forEach(p => [...p.nw, ...p.rs].forEach(r => {
     const m1 = _salesModel1(r);
     if (!m1) hasOther = true;
     else if (!cols.some(c => _salesNorm(c) === _salesNorm(m1))) cols.push(m1);
@@ -2299,8 +2299,8 @@ function renderSalesDept(dept, allRows, curYM, today) {
   if (hasOther) cols.push(SALES_OTHER);
 
   const byModel = (rows, col) => rows.filter(r => _salesNorm(_salesModel1(r) || SALES_OTHER) === _salesNorm(col));
-  const counts = p => [...cols.map(c => byModel(p.bk,c).length), p.bk.length, ...cols.map(c => byModel(p.rs,c).length), p.rs.length];
-  const classes = [...cols.map(()=>'td-bk'), 'td-total', ...cols.map(()=>'td-rs'), 'rs-total-col'];
+  const counts = p => [p.carry.length, ...cols.map(c => byModel(p.nw,c).length), p.carry.length + p.nw.length, ...cols.map(c => byModel(p.rs,c).length), p.rs.length];
+  const classes = ['td-carry', ...cols.map(()=>'td-bk'), 'td-total', ...cols.map(()=>'td-rs'), 'rs-total-col'];
   const zero = () => classes.map(()=>0);
   const add = (a,b) => a.map((v,i) => v + b[i]);
   const sumCells = vals => vals.map((v,i) => `<td class="${classes[i]} td-num">${v}</td>`).join('');
@@ -2320,10 +2320,11 @@ function renderSalesDept(dept, allRows, curYM, today) {
     let sub = zero();
     tbody += `<tr class="row-team"><td colspan="${classes.length+1}" style="text-align:left;padding-left:14px;">${escHtml(teamLabel(dept.name, team))}</td></tr>`;
     members.forEach((p, idx) => {
-      const bkCells = cols.map(c => cell(byModel(p.bk,c), 'td-bk', `รวมจองปัจจุบัน · ${c} · ${p.name}`, 'วันที่จอง')).join('');
+      const bkCells = cols.map(c => cell(byModel(p.nw,c), 'td-bk', `จองใหม่ · ${c} · ${p.name}`, 'วันที่จอง')).join('');
       const rsCells = cols.map(c => cell(byModel(p.rs,c), 'td-rs', `ยอดปล่อย · ${c} · ${p.name}`, 'วันที่ปล่อย')).join('');
       tbody += `<tr class="${idx%2===0?'row-odd':'row-even'}"><td class="name-cell">${escHtml(p.name)}</td>`
-        + bkCells + cell(p.bk, 'td-total', `รวมจองปัจจุบัน · ${p.name}`, 'วันที่จอง')
+        + cell(p.carry, 'td-carry', `ยกมา · ${p.name}`, 'วันที่จอง')
+        + bkCells + cell([...p.carry, ...p.nw], 'td-total', `รวมยอดจอง · ${p.name}`, 'วันที่จอง')
         + rsCells + cell(p.rs, 'rs-total-col', `ยอดปล่อย · ${p.name}`, 'วันที่ปล่อย') + '</tr>';
       sub = add(sub, counts(p));
     });
@@ -2335,8 +2336,8 @@ function renderSalesDept(dept, allRows, curYM, today) {
   const hdr = cls => cols.length ? cols.map(c => `<th class="${cls}">${escHtml(c).replace(/,/g,',<wbr>')}</th>`).join('') : `<th class="${cls}">—</th>`;
   if (!cols.length) { bodyEl.innerHTML = '<div class="empty">ไม่มีข้อมูลรุ่นรถ (ตรวจสอบคอลัมน์ รุ่นรถ1 ในชีต Model)</div>'; return; }
   bodyEl.innerHTML = `<table class="sum-table sales-table" style="width:${220 + 66*classes.length}px;"><colgroup><col style="width:220px;">${classes.map(()=>'<col style="width:66px;">').join('')}</colgroup><thead>
-    <tr><th rowspan="2" class="th-carry" style="text-align:left;">ที่ปรึกษาการขาย (SC)</th><th colspan="${n+1}" class="th-bk">ยอดจอง (ยกมา + เดือนนี้)</th><th colspan="${n+1}" class="th-rs">ปล่อยเดือนนี้</th></tr>
-    <tr>${hdr('th-bk')}<th class="th-total">รวม<br>จอง</th>${hdr('th-rs')}<th class="th-rs rs-total-col">รวม<br>ปล่อย</th></tr>
+    <tr><th rowspan="2" class="th-carry" style="text-align:left;">ที่ปรึกษาการขาย (SC)</th><th rowspan="2" class="th-bk">ยกมา</th><th colspan="${n}" class="th-bk">จองใหม่ (จองในเดือน)</th><th rowspan="2" class="th-total">รวม<br>ยอดจอง</th><th colspan="${n+1}" class="th-rs">ปล่อยเดือนนี้</th></tr>
+    <tr>${hdr('th-bk')}${hdr('th-rs')}<th class="th-rs rs-total-col">รวม<br>ปล่อย</th></tr>
   </thead><tbody>${tbody}</tbody><tfoot><tr class="row-grand"><td class="name-cell">รวมทั้งหมด</td>${sumCells(grand)}</tr></tfoot></table>`;
 }
 
