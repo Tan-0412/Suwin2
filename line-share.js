@@ -20,6 +20,14 @@
         { el: byId('sumCardBig'),   label:'สรุปรวมยอดจอง-ปล่อย · ฝ่ายขายรถใหญ่' }
       ],
       intro: d => '📊 สรุปรวมยอดจอง-ปล่อย ฝ่ายขายรถเล็กและรถใหญ่ ณ วันที่ ' + d },
+    { id:'sales', grp:'📈 รายงานการขาย', label:'ฝ่ายขายรถเล็กและรถใหญ่ (ส่งทั้งชุด)', tab:'sales', body:['salesBodySmall','salesBodyBig'],
+      // fitTable: ขยายการ์ดให้กว้างเท่าตารางตอนแคป ภาพจึงครบทุกคอลัมน์แม้ส่งจากมือถือ
+      els:() => [['Small','ฝ่ายขายรถเล็ก'], ['Big','ฝ่ายขายรถใหญ่']].map(([s, name]) => ({
+        el: byId('salesCard' + s),
+        fitTable: true,
+        label: 'รายงานการขาย · ' + name
+      })),
+      intro: d => '📊 รายงานการขาย ฝ่ายขายรถเล็กและรถใหญ่ ณ วันที่ ' + d },
     { id:'cust', grp:'📋 รายชื่อลูกค้าจอง-ปล่อย', label:'ทุกทีม (แยกรูปตามทีม)', tab:'custlist', body:'clBody',
       readySel:'#clBody .cl-team-block',
       els:() => [...document.querySelectorAll('#clBody .cl-team-block')].map(b => ({
@@ -447,7 +455,7 @@
     return () => span.remove();
   }
 
-  async function capture(el, stamp, fillDate) {
+  async function capture(el, stamp, fillDate, fitTable) {
     let bar = null, undoFill = null;
     if (stamp) {   // แถบกรอบวันที่มุมขวาบน (ใส่ชั่วคราวระหว่างแคป)
       bar = document.createElement('div');
@@ -459,6 +467,8 @@
     const nodes = [el, ...el.querySelectorAll('.tbl-wrap,.card')];
     const saved = nodes.map(n => [n, n.style.cssText]);
     nodes.forEach(n => { n.style.overflow = 'visible'; });
+    const table = fitTable && el.querySelector('table');
+    if (table) el.style.width = table.offsetWidth + 'px';
     try {
       const w = Math.ceil(Math.max(el.scrollWidth, el.offsetWidth));
       const h = Math.ceil(el.scrollHeight);
@@ -572,7 +582,7 @@
         // ถ่ายภาพของชุดนี้ แล้วต่อเข้าคิว: ข้อความนำ → ภาพตามหลัง (ยังไม่ส่ง ส่งรวมทุกชุดทีเดียวตอนท้าย)
         const imgs = [];
         try {
-          for (const t of targets) { if (t.el) imgs.push(await capture(t.el, t.stamp, t.fillDate)); }
+          for (const t of targets) { if (t.el) imgs.push(await capture(t.el, t.stamp, t.fillDate, t.fitTable)); }
         } finally { targets.forEach(t => { if (t.tmp) t.tmp.remove(); }); }
         if (!imgs.length) throw new Error('ไม่พบภาพที่จะส่ง');
         const lead = targets[0].caption !== undefined ? targets[0].caption : '📊 ' + targets[0].label + '\nณ วันที่ ' + dateStr;

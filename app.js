@@ -512,7 +512,6 @@ function renderSCChart() {
   const chartEl = document.getElementById('scChart');
   if (!chartEl || !meta.sc.length) return;
   window._chartData = {};
-  _showWrongDept('chartWarn', filteredBookings.filter(r => _isWrongDept(r) && !isCL(r['สถานะ'])));
   const scData = {};
   meta.sc.forEach(s => {
     const name = s['ที่ปรึกษาการขาย'];
@@ -2069,7 +2068,6 @@ async function runSummaryReport() {
     const rDate = window._reportDate || new Date();
     const curYM = rDate.getFullYear()+'-'+String(rDate.getMonth()+1).padStart(2,'0');
     const allRows = rawRows.filter(r => !_isWrongDept(r));
-    _showWrongDept('sumWarn', rawRows.filter(r => _isWrongDept(r) && !isCL(r['สถานะ']) && (!r['วันที่ปล่อย'] || dateMatchMonth(r['วันที่ปล่อย'], curYM))));
     const curRows  = allRows.filter(r => dateMatchMonth(r['วันที่จอง'], curYM));
     const prevRows = allRows.filter(r => !dateMatchMonth(r['วันที่จอง'], curYM));
     const today = rDate.toLocaleDateString('th-TH',{year:'numeric',month:'long',day:'numeric'});
@@ -2221,15 +2219,6 @@ function _isWrongDept(r) {
   return !!m1 && _salesOtherDept(dept, m1);
 }
 
-function _showWrongDept(boxId, rows) {
-  const box = document.getElementById(boxId);
-  if (!box) return;
-  box.innerHTML = rows.length
-    ? `<div class="sales-warn">⚠️ มี ${rows.length} รายการที่รุ่นรถเป็นคนละฝ่ายกับ SC จึงไม่นับในยอดราย SC กรุณาตรวจชื่อ SC (รถใหญ่ใช้ชื่อที่มี . ต่อท้าย)<br>`
-      + rows.map(r => escHtml(`${r['ที่ปรึกษาการขาย']} · ${r['ชื่อลูกค้า']||'—'} · ${_salesModel1(r)} · จอง ${r['วันที่จอง']||'—'}`)).join('<br>') + '</div>'
-    : '';
-}
-
 // คอลัมน์รุ่น (รุ่นรถ1 จากชีต Model) ของแต่ละฝ่าย
 function _salesColumns(dept) {
   const cols = new Map();
@@ -2279,25 +2268,19 @@ async function runSalesReport() {
 
 function renderSalesDept(dept, allRows, curYM, today) {
   const bodyEl = document.getElementById('salesBody'+dept.suffix);
-  document.getElementById('salesDate'+dept.suffix).innerHTML = `<span class="date-badge-r3"><span class="lbl">ณ วันที่</span><span class="val">${today}</span></span>`;
+  document.getElementById('salesTitle'+dept.suffix).textContent = `รายงานการขาย ประจำเดือน ${thMonthYear(curYM)} — ${dept.name}`;
+  // ข้อความชั้นเดียว เพื่อให้แคปส่ง LINE แล้ววันที่ไม่หาย
+  document.getElementById('salesDate'+dept.suffix).innerHTML = `<div class="sales-date">ณ วันที่ ${today}</div>`;
   const scList = meta.sc.filter(s => (s['ฝ่าย']||'').includes(dept.key))
     .sort((a,b) => (a['ทีม']||'').localeCompare(b['ทีม']||'','th') || parseInt(a['ลำดับ']||99)-parseInt(b['ลำดับ']||99));
   if (!scList.length) { bodyEl.innerHTML = '<div class="empty">ไม่มี SC ในฝ่ายนี้</div>'; return; }
 
   const people = scList.map(s => ({ name:s['ที่ปรึกษาการขาย'], team:s['ทีม']||'(ไม่ระบุ)', ..._salesRowsForSC(s['ที่ปรึกษาการขาย'], allRows, curYM) }));
 
-  // รายการที่รุ่นเป็นของอีกฝ่าย (ลงชื่อ SC ผิด) จะไม่นับในตารางนี้ และแจ้งเตือนให้แก้
-  const wrong = new Map();
+  // ไม่นับรายการที่รุ่นรถเป็นของอีกฝ่าย
   people.forEach(p => ['bk','rs'].forEach(k => {
-    p[k] = p[k].filter(r => {
-      const m1 = _salesModel1(r);
-      if (!m1 || !_salesOtherDept(dept, m1)) return true;
-      wrong.set(r._row || r, `${p.name} · ${r['ชื่อลูกค้า']||'—'} · ${m1} · จอง ${r['วันที่จอง']||'—'}`);
-      return false;
-    });
+    p[k] = p[k].filter(r => { const m1 = _salesModel1(r); return !m1 || !_salesOtherDept(dept, m1); });
   }));
-  document.getElementById('salesWarn'+dept.suffix).innerHTML = wrong.size
-    ? `<div class="sales-warn">⚠️ ${dept.name}: มี ${wrong.size} รายการที่รุ่นรถเป็นของอีกฝ่าย จึงไม่นับในตาราง กรุณาตรวจชื่อ SC (รถใหญ่ใช้ชื่อที่มี . ต่อท้าย)<br>${[...wrong.values()].map(escHtml).join('<br>')}</div>` : '';
 
   // เพิ่มคอลัมน์ให้รุ่นที่มียอดจริงแต่ยังไม่อยู่ในรายการ และ "อื่นๆ" สำหรับคันที่จับคู่รุ่นไม่ได้
   const cols = _salesColumns(dept);

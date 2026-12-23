@@ -249,11 +249,11 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
   .frow.span2,.frow.span3{grid-column:span 1;}
   .sum-grid{grid-template-columns:1fr 1fr;}
 }
-@media print{.sales-warn{display:none !important;}}
 /* รายงานการขาย: ตัวใหญ่ อ่านง่ายเมื่อส่งเป็นภาพ และไม่ตัดข้อความ */
 #page-sales{max-width:1048px;}
-.sales-warn{background:#fff4e5;border:1.5px solid #e8a020;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.7;color:#7a4a00;}
 .sum-table.sales-table{table-layout:fixed;min-width:0;}
+#page-sales h2[id^="salesTitle"]{font-size:23px;line-height:1.6;}
+.sales-date{background:#e6eeff;border:1px solid #a0b8f0;border-radius:8px;padding:5px 14px;font-size:19px;font-weight:700;line-height:1.6;color:#1a2d80;white-space:nowrap;}
 .sum-table.sales-table th,.sum-table.sales-table td{overflow:visible;text-overflow:clip;padding:9px 2px;white-space:normal;border-color:#b4c2da;}
 .sum-table.sales-table th{font-size:18px;font-weight:800;}
 .sum-table.sales-table td{font-size:23px;font-weight:700;}
@@ -316,7 +316,6 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
       </div>
     </div>
     <div style="padding:14px 16px;overflow-x:auto;"><div id="scChart" style="min-height:120px;"></div></div>
-    <div id="chartWarn" style="padding:0 16px;"></div>
   </div>
   <div class="card">
     <div class="card-hdr">
@@ -492,7 +491,6 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
       </div>
     </div>
   </div>
-  <div id="sumWarn"></div>
   <div class="card" id="sumCardSmall">
     <div class="card-hdr" style="background:linear-gradient(135deg,#1a5276,#2471a3);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
       <div><h2 id="sumTitleSmall">รายงานสรุปยอดจองและยอดปล่อยรถ — ฝ่ายขายรถเล็ก</h2></div>
@@ -520,18 +518,16 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
       </div>
     </div>
   </div>
-  <div id="salesWarnSmall"></div>
-  <div id="salesWarnBig"></div>
-  <div class="card">
+  <div class="card" id="salesCardSmall">
     <div class="card-hdr" style="background:linear-gradient(135deg,#1a5276,#2471a3);align-items:flex-start;">
-      <div><h2>รายงานการขาย — ฝ่ายขายรถเล็ก</h2></div>
+      <div><h2 id="salesTitleSmall">รายงานการขาย — ฝ่ายขายรถเล็ก</h2></div>
       <div id="salesDateSmall" style="flex-shrink:0;"></div>
     </div>
     <div class="tbl-wrap" id="salesBodySmall"><div class="empty">กดแท็บนี้เพื่อโหลดรายงาน</div></div>
   </div>
-  <div class="card">
+  <div class="card" id="salesCardBig">
     <div class="card-hdr" style="background:linear-gradient(135deg,#1a5276,#2471a3);align-items:flex-start;">
-      <div><h2>รายงานการขาย — ฝ่ายขายรถใหญ่</h2></div>
+      <div><h2 id="salesTitleBig">รายงานการขาย — ฝ่ายขายรถใหญ่</h2></div>
       <div id="salesDateBig" style="flex-shrink:0;"></div>
     </div>
     <div class="tbl-wrap" id="salesBodyBig"><div class="empty">กดแท็บนี้เพื่อโหลดรายงาน</div></div>
@@ -827,7 +823,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 
 <div id="mModelCodeDropdown" style="display:none;position:fixed;background:#fff;border:1.5px solid var(--primary3);border-radius:9px;max-height:260px;overflow-y:auto;z-index:9000;box-shadow:0 8px 32px rgba(26,58,107,0.18);font-family:'Sarabun',sans-serif;"></div>
 
-<script src="app.js?v=20261223d"></script>
-<script src="line-share.js"></script>
+<script src="app.js?v=20261223g"></script>
+<script src="line-share.js?v=20261223"></script>
 </body>
 </html>
