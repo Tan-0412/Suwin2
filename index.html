@@ -293,7 +293,13 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 .db-table td:first-child{text-align:left;padding-left:8px;}
 .db-table .tm td{background:#e8eefc;font-weight:800;font-size:17px;}
 .db-table .z{color:#aab4c4;}
-.db-src{min-width:0;width:100%;}
+.db-src{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
+.db-src>div{border:1px solid var(--gray2);border-top:5px solid #85B7EB;padding:6px 8px;}
+.db-src>.s1{border-top-color:#5DCAA5;}.db-src>.s2{border-top-color:#FAC775;}.db-src>.s3{border-top-color:#B3B3B3;}
+.db-src h5{font-size:15px;margin:0;}
+.db-src p{display:flex;justify-content:space-between;align-items:baseline;gap:4px;margin:0;font-size:13px;}
+.db-src b{font-size:22px;}.db-src small{font-size:10px;}
+@media(max-width:600px){.db-src{grid-template-columns:repeat(2,minmax(0,1fr));}}
 .db-bar{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
 .db-bar span{width:80px;}.db-bar em{width:32px;text-align:right;font-style:normal;font-weight:700;}
 .db-note{font-size:12px;color:var(--gray);margin-top:10px;}
@@ -881,7 +887,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 <div id="mModelCodeDropdown" style="display:none;position:fixed;background:#fff;border:1.5px solid var(--primary3);border-radius:9px;max-height:260px;overflow-y:auto;z-index:9000;box-shadow:0 8px 32px rgba(26,58,107,0.18);font-family:'Sarabun',sans-serif;"></div>
 
 <script src="app.js?v=20261223l"></script>
-<script src="dashboard.js?v=5"></script>
+<script src="dashboard.js?v=6"></script>
 <script src="line-share.js?v=20261223"></script>
 </body>
 </html>

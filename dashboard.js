@@ -68,7 +68,7 @@
     [k, list.length && list.every(p => p[k] === null) ? null : list.reduce((a, p) => a + (p[k] || 0), 0)]));
   const cells = v => KEYS.map(([k]) => `<td class="${k}${v[k] ? '' : ' z'}">${v[k] ?? '—'}</td>`).join('');
 
-  // ตารางแหล่งที่มา: คาดจอง/คาดปล่อยจากชีท (เฉพาะรถเล็ก), รวมจอง/ปล่อยจากเว็บ
+  // การ์ดแหล่งที่มา: คาดจองจากชีท (เฉพาะรถเล็ก), ยกมา/จองใหม่จากเว็บ
   function sourceHtml(dept, people) {
     const small = dept.suffix === 'Small';
     const monthStart = new Date(ym + '-01T00:00:00').getTime();
@@ -76,31 +76,25 @@
     const names = new Set(people.map(p => p.name));
     const own = r => { const m = _salesModel1(r); return !m || !_salesOtherDept(dept, m); };
     const mine = allBookings.filter(r => names.has(r['ที่ปรึกษาการขาย']) && own(r));
-    const booked = mine.filter(r => {
-      if (inMonth(r['วันที่จอง'])) return !isCL(r['สถานะ']) && !isEBK(r['สถานะ']) && !isPS(r['สถานะ']);
-      const t = parseThDate(r['วันที่จอง']);
-      return t && t < monthStart && (isBK(r['สถานะ']) || isERS(r['สถานะ']));
-    });
-    const released = mine.filter(r => inMonth(r['วันที่ปล่อย']));
+    const carry = mine.filter(r => { const t = parseThDate(r['วันที่จอง']); return t && t < monthStart && (isBK(r['สถานะ']) || isERS(r['สถานะ'])); });
+    const nw = mine.filter(r => inMonth(r['วันที่จอง']) && !isCL(r['สถานะ']) && !isEBK(r['สถานะ']) && !isPS(r['สถานะ']));
     const srcOf = r => SRC.slice(0, 3).some(x => x[0] === r['ที่มาลูกค้า']) ? r['ที่มาลูกค้า'] : 'อื่นๆ';
     const isMux = r => String(_salesModel1(r) || r['รุ่นรถ'] || '').toUpperCase().includes('MU-X');
     const useFc = small && fcReady();
-    const show = n => n === null ? '<td class="z">—</td>' : `<td${n ? '' : ' class="z"'}>${n}</td>`;
 
-    const table = (title, bk, rs, list) => {
-      const sumFc = k => list ? list.reduce((a, x) => a + x[k], 0) : null;
-      const count = (rows, s) => rows.filter(r => srcOf(r) === s).length;
-      const body = SRC.map(([s, key]) =>
-        `<tr><td>${s}</td>${show(key ? sumFc(key) : null)}${show(null)}${show(count(bk, s))}${show(count(rs, s))}</tr>`).join('');
-      return `<h4>แหล่งที่มา${title}</h4><div class="db-scroll"><table class="db-table db-src"><thead><tr><th>แหล่งที่มา</th><th>คาดจอง</th><th>คาดปล่อย</th><th>รวมยอดจอง</th><th>ปล่อยในเดือน</th></tr></thead>
-        <tbody>${body}<tr class="tm"><td>รวม</td>${show(sumFc('ebk'))}${show(sumFc('ers'))}${show(bk.length)}${show(rs.length)}</tr></tbody></table></div>`;
-    };
-    if (!small) return table('', booked, released, null);
-    const note = useFc ? `คาดการณ์: ${escHtml(fc.period.replace('ช่วงระหว่างวันที่', '').trim())}`
-      : fcError ? `ดึงชีทไม่ได้: ${escHtml(fcError)}` : 'คาดการณ์: รอข้อมูลของเดือนนี้';
-    return table(' P-UP', booked.filter(r => !isMux(r)), released.filter(r => !isMux(r)), useFc ? fc.pup : null) +
-      table(' MU-X', booked.filter(isMux), released.filter(isMux), useFc ? fc.mux : null) +
-      `<p class="db-note">${note} · รวมยอดจอง = ยกมา + จองในเดือน</p>`;
+    const cards = (title, c, n, list) => `<h4>แหล่งที่มา${title}</h4><div class="db-src">` + SRC.map(([s, key], i) => {
+      const ebk = key && list ? list.reduce((a, x) => a + x[key], 0) : '—';
+      const rows = [['คาดจอง', ebk], ['จองยกมา', c.filter(r => srcOf(r) === s).length],
+        ['จองใหม่ <small>(ในเดือน)</small>', n.filter(r => srcOf(r) === s).length]];
+      return `<div class="s${i}"><h5>${s}</h5>${rows.map(([l, v]) => `<p><span>${l}</span><b>${v}</b></p>`).join('')}</div>`;
+    }).join('') + '</div>';
+
+    if (!small) return cards('', carry, nw, null);
+    const note = useFc ? `คาดจอง: ${escHtml(fc.period.replace('ช่วงระหว่างวันที่', '').trim())}`
+      : fcError ? `ดึงชีทไม่ได้: ${escHtml(fcError)}` : 'คาดจอง: รอข้อมูลของเดือนนี้';
+    return cards(' P-UP', carry.filter(r => !isMux(r)), nw.filter(r => !isMux(r)), useFc ? fc.pup : null) +
+      cards(' MU-X', carry.filter(isMux), nw.filter(isMux), useFc ? fc.mux : null) +
+      `<p class="db-note">${note}</p>`;
   }
 
   function deptHtml(dept, people) {
