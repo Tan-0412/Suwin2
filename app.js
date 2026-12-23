@@ -2,6 +2,11 @@
 //  STATE
 // ════════════════════════════════════════
 let scriptUrl = '';
+// ชื่อฝ่าย + ชื่อทีม บนบรรทัดเดียว เช่น "ฝ่ายขายรถเล็ก - ทีม A"
+function teamLabel(dept, team) {
+  const t = String(team).replace(/^ทีม\s*/, '');
+  return `${dept} - ทีม${/^[ก-๙]/.test(t) ? '' : ' '}${t}`;
+}
 let meta = { sc:[], isuzu:[], model:[], status:[], source:[] };
 let allBookings = [];
 let filteredBookings = [];
@@ -1042,7 +1047,7 @@ function clearReport1() {
   const s = document.getElementById('r1Search'); if(s) s.value = '';
   document.getElementById('r1Body').innerHTML = '<tr><td colspan="10"><div class="empty">เลือกเงื่อนไขแล้วกด ค้นหา</div></td></tr>';
   document.getElementById('r1Count').textContent = '0 รายการ';
-  document.getElementById('r1Title').textContent = 'รายงานรายละเอียดการจอง';
+  document.getElementById('r1Title').textContent = 'รายงานรายละเอียดการจอง (สาขา สุวินทวงศ์)';
   window._r1FilterState = null;
 }
 
@@ -1082,7 +1087,7 @@ async function runReport1() {
   const parts2 = [];
   if (dept1) parts2.push(dept1); if (sc) parts2.push(sc);
   if (month) { const [y,m] = month.split('-'); parts2.push(TH_M[parseInt(m)]+' '+y); }
-  document.getElementById('r1Title').textContent = 'รายงานรายละเอียดการจอง' + (parts2.length ? ' · '+parts2.join(' · ') : '');
+  document.getElementById('r1Title').textContent = 'รายงานรายละเอียดการจอง (สาขา สุวินทวงศ์)' + (parts2.length ? ' · '+parts2.join(' · ') : '');
   document.getElementById('r1Count').textContent = rows.length + ' รายการ';
   window._r1FilterState = { dept: dept1, sc, month, dateFrom, dateTo, status, search };
   if (rows.length === 0) { document.getElementById('r1Body').innerHTML = '<tr><td colspan="10"><div class="empty">📭 ไม่พบข้อมูล</div></td></tr>'; return; }
@@ -1131,7 +1136,7 @@ function renderModelReport(type, scList, rows, monthLabel, today, curYM) {
   const reportDate = window._reportDate || new Date();
   const titleDate  = thDateFull(reportDate);
   const titleMonth = thMonthYear(curYM);
-  titleEl.innerHTML = `<span style="font-size:16px;font-weight:800;">รายงานยอดจองและปล่อยรถ ประจำเดือน ${titleMonth}</span> &nbsp;<span style="font-size:13px;font-weight:700;color:#2a5cb8;">📊 ${deptName}</span>`;
+  titleEl.innerHTML = `<span style="font-size:16px;font-weight:800;">รายงานยอดจองและปล่อยรถ (สาขา สุวินทวงศ์) ประจำเดือน ${titleMonth}</span>`;
   subEl.textContent = `แยกประเภทตามกลุ่มรถ`;
   const badgeEl = document.getElementById('r2DateBadge' + suffix);
   if(badgeEl) badgeEl.innerHTML = `<span class="date-badge-r2"><span class="lbl">ณ วันที่</span><span class="val">${titleDate}</span></span>`;
@@ -1173,7 +1178,7 @@ function renderModelReport(type, scList, rows, monthLabel, today, curYM) {
   Object.entries(teams).forEach(([team, members]) => {
     let tBkCols={}, tRsCols={}, tBkTotal=0, tRsTotal=0;
     models.forEach(m => { tBkCols[m]=0; tRsCols[m]=0; });
-    tbody += `<tr style="background:rgba(26,58,107,0.06);"><td colspan="${2+models.length*2+2}" style="font-size:10px;font-weight:700;color:var(--primary);padding:5px 10px;border-top:2px solid var(--primary3);">ทีม ${team}</td></tr>`;
+    tbody += `<tr style="background:rgba(26,58,107,0.06);"><td colspan="${2+models.length*2+2}" style="font-size:10px;font-weight:700;color:var(--primary);padding:5px 10px;border-top:2px solid var(--primary3);">${teamLabel(deptName, team)}</td></tr>`;
     members.forEach((sc, idx) => {
       const name = sc['ที่ปรึกษาการขาย'];
       const p = pivot[name] || { bkTotal:0, rsTotal:0 };
@@ -1251,7 +1256,7 @@ function renderDSC(type, scList, curRows, prevRows, allRows, sources, monthLabel
   const reportDate3 = window._reportDate || new Date();
   const titleDate3  = thDateFull(reportDate3);
   const titleMonth3 = thMonthYear(curYM);
-  titleEl.innerHTML = `<span style="font-size:16px;font-weight:800;">รายงานสรุปยอดจองและยอดปล่อยรถ ประจำเดือน ${titleMonth3}</span> &nbsp;<span style="font-size:13px;font-weight:700;color:#2a5cb8;">📊 ${deptName}</span>`;
+  titleEl.innerHTML = `<span style="font-size:16px;font-weight:800;">รายงานสรุปยอดจองและยอดปล่อยรถ (สาขา สุวินทวงศ์) ประจำเดือน ${titleMonth3}</span>`;
   const badgeEl3 = document.getElementById('r3DateBadge' + suffix);
   if(badgeEl3) badgeEl3.innerHTML = `<span class="date-badge-r3"><span class="lbl">ณ วันที่</span><span class="val">${titleDate3}</span></span>`;
   if (!scList.length) { bodyEl.innerHTML = '<div class="empty">ไม่มี SC ในฝ่ายนี้</div>'; return; }
@@ -1309,7 +1314,7 @@ function renderDSC(type, scList, curRows, prevRows, allRows, sources, monthLabel
   let gCarry=0,gEbk=0,gBk=0,gTotal=0,gErs=0,gRsT=0,gCl=0;
   const gSrc={}; sources.forEach(s=>gSrc[s]=0);
   Object.entries(teams).forEach(([team, members]) => {
-    html += `<tr class="team-sep"><td colspan="${8+sources.length}">ทีม ${team}</td></tr>`;
+    html += `<tr class="team-sep"><td colspan="${8+sources.length}">${teamLabel(deptName, team)}</td></tr>`;
     let tCarry=0,tEbk=0,tBk=0,tTotal=0,tErs=0,tRsT=0,tCl=0;
     const tSrc={}; sources.forEach(s=>tSrc[s]=0);
     members.forEach((d, idx) => {
@@ -1357,20 +1362,20 @@ function doPrintReport2() {
   const rDate = window._reportDate || new Date();
   const today = thDateFull(rDate);
   const curYM = rDate.getFullYear() + '-' + String(rDate.getMonth()+1).padStart(2,'0');
-  const title = `รายงานยอดจองและปล่อยรถ ประจำเดือน ${thMonthYear(curYM)}`;
+  const title = `รายงานยอดจองและปล่อยรถ (สาขา สุวินทวงศ์) ประจำเดือน ${thMonthYear(curYM)}`;
   const bodySmall = document.getElementById('r2BodySmall')?.innerHTML || '';
   const bodyBig   = document.getElementById('r2BodyBig')?.innerHTML || '';
-  openPrint(title, today, `<h3 style="margin:0 0 8px;color:#1a3a6b;">📊 ฝ่ายขายรถเล็ก</h3>${bodySmall}<div style="margin-top:20px;"></div><h3 style="margin:0 0 8px;color:#1a3a6b;">📊 ฝ่ายขายรถใหญ่</h3>${bodyBig}`);
+  openPrint(title, today, `${bodySmall}<div style="margin-top:20px;"></div>${bodyBig}`);
 }
 
 function doPrintReport3() {
   const rDate = window._reportDate || new Date();
   const today = thDateFull(rDate);
   const curYM = rDate.getFullYear() + '-' + String(rDate.getMonth()+1).padStart(2,'0');
-  const title = `รายงานยอดจองสะสมและยอดปล่อยรถ ประจำเดือน ${thMonthYear(curYM)}`;
+  const title = `รายงานยอดจองสะสมและยอดปล่อยรถ (สาขา สุวินทวงศ์) ประจำเดือน ${thMonthYear(curYM)}`;
   const bodySmall = document.getElementById('r3BodySmall')?.innerHTML || '';
   const bodyBig   = document.getElementById('r3BodyBig')?.innerHTML || '';
-  openPrint(title, today, `<h3 style="margin:0 0 8px;color:#1a3a6b;">📊 ฝ่ายขายรถเล็ก</h3>${bodySmall}<div style="margin-top:16px;"></div><h3 style="margin:0 0 8px;color:#1a3a6b;">📊 ฝ่ายขายรถใหญ่</h3>${bodyBig}`);
+  openPrint(title, today, `${bodySmall}<div style="margin-top:16px;"></div>${bodyBig}`);
 }
 
 function openPrint(title, today, bodyHtml) {
@@ -1839,7 +1844,7 @@ function printReleaseReportFromList(releaseList, rDate) {
   </div>
   <div class="doc-header">
     <div style="font-size:22px;">🚗</div>
-    <div><div class="doc-title">รายงานการปล่อยรถ</div><div class="doc-company">บริษัท อีซูซุคิงส์ยนต์กรุงเทพ จำกัด</div></div>
+    <div><div class="doc-title">รายงานการปล่อยรถ (สาขา สุวินทวงศ์)</div><div class="doc-company">บริษัท อีซูซุคิงส์ยนต์กรุงเทพ จำกัด</div></div>
   </div>
   <div class="doc-to" style="font-size:12pt;"><b>ถึง &nbsp;&nbsp;&nbsp; กรรมการผู้จัดการ</b></div>
   <div class="doc-to" style="font-size:12pt;"><b>ถึง &nbsp;&nbsp;&nbsp; ฝ่ายสต๊อก &nbsp; รายงานตัวจริง &nbsp; ส่ง ฝ่ายบัญชี คุณอารีรัตน นวลทอง &nbsp;/&nbsp; ประจำวันที่ &nbsp;${dateStr}</b></div>
@@ -1939,7 +1944,7 @@ function runReleaseReportPage() {
     list = list.filter(b => (b['ที่ปรึกษาการขาย']||'') === scVal);
   }
 
-  document.getElementById('releaseReportPreviewTitle').textContent = `รายงานการปล่อยรถ`;
+  document.getElementById('releaseReportPreviewTitle').textContent = `รายงานการปล่อยรถ (สาขา สุวินทวงศ์)`;
   document.getElementById('releaseReportPreviewSub').textContent   = subLabel;
   document.getElementById('releaseReportCount').textContent = list.length + ' คัน';
   const tbody = document.getElementById('releaseReportBody');
@@ -2097,7 +2102,7 @@ function renderSummary(type, scList, curRows, prevRows, allRows, srcCols, fixedS
   const titleEl = document.getElementById('sumTitle'+suffix);
   const dateEl  = document.getElementById('sumDate'+suffix);
   const deptName= type==='small'?'ฝ่ายขายรถเล็ก':'ฝ่ายขายรถใหญ่';
-  titleEl.textContent = `รายงานสรุปยอดจองและยอดปล่อยรถ ประจำเดือน ${monthLabel}  —  ${deptName}`;
+  titleEl.textContent = `รายงานสรุปยอดจองและยอดปล่อยรถ (สาขา สุวินทวงศ์) ประจำเดือน ${monthLabel}`;
   titleEl.style.fontSize='16px'; titleEl.style.fontWeight='800';
   dateEl.innerHTML = `<span class="date-badge-r3"><span class="lbl">ณ วันที่</span><span class="val">${today}</span></span>`;
   if (!scList.length) { bodyEl.innerHTML='<div class="empty">ไม่มี SC ในฝ่ายนี้</div>'; return; }
@@ -2143,7 +2148,7 @@ function renderSummary(type, scList, curRows, prevRows, allRows, srcCols, fixedS
   modelCols.forEach(m=>{gBkMdl[m]=0;gRsMdl[m]=0;}); srcCols.forEach(s=>gSrc[s]=0);
   if (!window._sumData) window._sumData={};
   Object.entries(teams).forEach(([team, members]) => {
-    html+=`<tr class="row-team"><td colspan="${3+mLen+sLen+mLen+2}" style="text-align:left;padding-left:14px;">ทีม ${team}</td></tr>`;
+    html+=`<tr class="row-team"><td colspan="${3+mLen+sLen+mLen+2}" style="text-align:left;padding-left:14px;">${teamLabel(deptName, team)}</td></tr>`;
     let tCarry=0,tBkT=0,tSrc={},tTotal=0,tRsT=0,tCl=0;
     const tBkMdl={},tRsMdl={};
     modelCols.forEach(m=>{tBkMdl[m]=0;tRsMdl[m]=0;}); srcCols.forEach(s=>tSrc[s]=0);
@@ -2256,7 +2261,7 @@ async function runSalesReport() {
     const curYM = rDate.getFullYear()+'-'+String(rDate.getMonth()+1).padStart(2,'0');
     const today = thDateFull(rDate);
     document.getElementById('salesSubLabel').textContent = `ข้อมูล ณ วันที่ ${today} — ประจำเดือน ${thMonthYear(curYM)}`;
-    window._salesTitle = `รายงานการขาย ประจำเดือน ${thMonthYear(curYM)}`;
+    window._salesTitle = `รายงานการขาย (สาขา สุวินทวงศ์) ประจำเดือน ${thMonthYear(curYM)}`;
     window._salesDate = today;
     window._salesTips = 0;
     SALES_DEPTS.forEach(d => renderSalesDept(d, allRows, curYM, today));
@@ -2268,7 +2273,7 @@ async function runSalesReport() {
 
 function renderSalesDept(dept, allRows, curYM, today) {
   const bodyEl = document.getElementById('salesBody'+dept.suffix);
-  document.getElementById('salesTitle'+dept.suffix).textContent = `รายงานการขาย ประจำเดือน ${thMonthYear(curYM)} — ${dept.name}`;
+  document.getElementById('salesTitle'+dept.suffix).textContent = `รายงานการขาย (สาขา สุวินทวงศ์) ประจำเดือน ${thMonthYear(curYM)}`;
   // ข้อความชั้นเดียว เพื่อให้แคปส่ง LINE แล้ววันที่ไม่หาย
   document.getElementById('salesDate'+dept.suffix).innerHTML = `<div class="sales-date">ณ วันที่ ${today}</div>`;
   const scList = meta.sc.filter(s => (s['ฝ่าย']||'').includes(dept.key))
@@ -2312,7 +2317,7 @@ function renderSalesDept(dept, allRows, curYM, today) {
   let grand = zero(), tbody = '';
   Object.entries(teams).forEach(([team, members]) => {
     let sub = zero();
-    tbody += `<tr class="row-team"><td colspan="${classes.length+1}" style="text-align:left;padding-left:14px;">ทีม ${escHtml(team)}</td></tr>`;
+    tbody += `<tr class="row-team"><td colspan="${classes.length+1}" style="text-align:left;padding-left:14px;">${escHtml(teamLabel(dept.name, team))}</td></tr>`;
     members.forEach((p, idx) => {
       const bkCells = cols.map(c => cell(byModel(p.bk,c), 'td-bk', `รวมจองปัจจุบัน · ${c} · ${p.name}`, 'วันที่จอง')).join('');
       const rsCells = cols.map(c => cell(byModel(p.rs,c), 'td-rs', `ยอดปล่อย · ${c} · ${p.name}`, 'วันที่ปล่อย')).join('');
@@ -2351,11 +2356,11 @@ function printSalesReport() {
     .sum-table .rs-total-col{background:#a9dfbf!important;font-weight:700;}
     .sum-table .td-zero{color:#999;}
     .sum-table td.name-cell{white-space:nowrap;}
-    .sum-table .row-team td{background:#c8b3e0!important;text-align:left;font-weight:700;}
+    .sum-table .row-team td{background:#c8b3e0!important;text-align:left;font-weight:800;font-size:18pt;}
     .sum-table .row-team-total td{background:#d6eaf8!important;font-weight:700;}
     .sum-table tfoot tr.row-grand td{background:#5b3d8c!important;color:#fff!important;font-weight:700;font-size:14pt;}
   </style>`;
-  const blocks = SALES_DEPTS.map(d => `<div class="sales-block"><h3>📊 ${d.name}</h3>${document.getElementById('salesBody'+d.suffix).innerHTML}</div>`).join('');
+  const blocks = SALES_DEPTS.map(d => `<div class="sales-block">${document.getElementById('salesBody'+d.suffix).innerHTML}</div>`).join('');
   openPrint(window._salesTitle, window._salesDate, style + blocks);
 }
 
@@ -2436,8 +2441,8 @@ function renderCustListDept(deptName, scList, allRows, curYM, monthLabel, today)
     const bkChipHtml=makeChipRow(teamBkRows,false);
     const rsChipHtml=makeChipRow(teamRsRows,true);
     html+=`<div class="cl-report-block cl-team-block">
-      <div class="cl-report-title">รายชื่อลูกค้าจองและปล่อย<span class="cl-report-date">ณ วันที่ ${today}</span></div>
-      <div class="cl-dept-bar">สาขาสุวินทวงศ์ ${deptName} ( ทีม ${team} )</div>
+      <div class="cl-report-title">รายชื่อลูกค้าจองและปล่อย (สาขา สุวินทวงศ์)<span class="cl-report-date">ณ วันที่ ${today}</span></div>
+      <div class="cl-dept-bar">${teamLabel(deptName, team)}</div>
       <table class="cl-table">
         <colgroup><col class="cl-col-sc"><col class="cl-col-total"><col class="cl-col-date"><col class="cl-col-name"><col class="cl-col-model"><col class="cl-col-fn"><col class="cl-col-rs"><col class="cl-col-date"><col class="cl-col-name"><col class="cl-col-model"><col class="cl-col-fn"></colgroup>
         <thead>

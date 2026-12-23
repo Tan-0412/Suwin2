@@ -258,7 +258,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 .sum-table.sales-table th{font-size:18px;font-weight:800;}
 .sum-table.sales-table td{font-size:23px;font-weight:700;}
 .sum-table.sales-table td.name-cell{font-size:21px;white-space:nowrap;padding:9px 10px;}
-.sum-table.sales-table .row-team td{font-size:19px;}
+.sum-table.sales-table .row-team td{font-size:28px;font-weight:800;}
 .sum-table.sales-table .row-grand td{font-size:25px;}
 .sum-table.sales-table .td-zero{color:#9aa4b5;font-weight:500;}
 </style>
@@ -351,7 +351,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 <!-- PAGE: REPORT 1 -->
 <div class="page" id="page-report1">
   <div class="report-filter card">
-    <div class="card-hdr"><h2>🔍 ตัวกรอง / ค้นหา รายงานรายละเอียดการจอง</h2></div>
+    <div class="card-hdr"><h2>🔍 ตัวกรอง / ค้นหา รายงานรายละเอียดการจอง (สาขา สุวินทวงศ์)</h2></div>
     <div class="card-body">
       <div class="filter-row">
         <div class="frow"><label>ฝ่าย</label><select id="r1Dept" onchange="onDeptChange('r1Dept','r1SC')"><option value="">ทั้งหมด</option></select></div>
@@ -372,7 +372,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
     </div>
   </div>
   <div class="card" id="r1Card">
-    <div class="card-hdr"><h2 id="r1Title">รายงานรายละเอียดการจอง</h2><span class="rec-badge" id="r1Count">0 รายการ</span></div>
+    <div class="card-hdr"><h2 id="r1Title">รายงานรายละเอียดการจอง (สาขา สุวินทวงศ์)</h2><span class="rec-badge" id="r1Count">0 รายการ</span></div>
     <div class="tbl-wrap">
       <table>
         <thead><tr><th>#</th><th>วันที่จอง</th><th>ชื่อลูกค้า</th><th>เบอร์</th><th>รายละเอียดรถ</th><th>รุ่น</th><th>สถานะ</th><th>วันที่ปล่อย</th><th>SC</th><th>ที่มา</th></tr></thead>
@@ -386,7 +386,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 <div class="page" id="page-report2">
   <div class="card" style="margin-bottom:14px;">
     <div class="card-hdr" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-      <h2>📊 รายงานยอดจองและปล่อยรถ</h2>
+      <h2>📊 รายงานยอดจองและปล่อยรถ (สาขา สุวินทวงศ์)</h2>
       <div style="display:flex;gap:6px;">
         <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.3);" onclick="changeReportDate('report2')">📅 เปลี่ยนวันที่</button>
         <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.3);" onclick="doPrintReport2()">🖨️ พิมพ์</button>
@@ -395,14 +395,14 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
   </div>
   <div class="card" style="margin-bottom:12px;">
     <div class="card-hdr-light" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
-      <div><h2 id="r2TitleSmall">รายงานยอดจองและปล่อยรถ</h2><p id="r2SubSmall">—</p></div>
+      <div><h2 id="r2TitleSmall">รายงานยอดจองและปล่อยรถ (สาขา สุวินทวงศ์)</h2><p id="r2SubSmall">—</p></div>
       <div id="r2DateBadgeSmall" style="flex-shrink:0;margin-top:2px;"></div>
     </div>
     <div class="tbl-wrap" id="r2BodySmall"><div class="empty">กดแท็บนี้เพื่อโหลดรายงาน</div></div>
   </div>
   <div class="card">
     <div class="card-hdr-light" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
-      <div><h2 id="r2TitleBig">รายงานยอดจองและปล่อยรถ</h2><p id="r2SubBig">—</p></div>
+      <div><h2 id="r2TitleBig">รายงานยอดจองและปล่อยรถ (สาขา สุวินทวงศ์)</h2><p id="r2SubBig">—</p></div>
       <div id="r2DateBadgeBig" style="flex-shrink:0;margin-top:2px;"></div>
     </div>
     <div class="tbl-wrap" id="r2BodyBig"><div class="empty">กดแท็บนี้เพื่อโหลดรายงาน</div></div>
@@ -413,7 +413,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 <div class="page" id="page-report3">
   <div class="card" style="margin-bottom:12px;">
     <div class="card-hdr" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-      <h2 id="r3MainTitle">👤 Daily SC Performance</h2>
+      <h2 id="r3MainTitle">👤 Daily SC Performance (สาขา สุวินทวงศ์)</h2>
       <div style="display:flex;gap:6px;">
         <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.3);" onclick="changeReportDate('report3')">📅 เปลี่ยนวันที่</button>
         <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.3);" onclick="doPrintReport3()">🖨️ พิมพ์</button>
@@ -422,14 +422,14 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
   </div>
   <div class="card" style="margin-bottom:12px;">
     <div class="card-hdr-light" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
-      <div><h2 id="r3TitleSmall">📊 ฝ่ายขายรถเล็ก</h2><p id="r3SubSmall" style="display:none;"></p></div>
+      <div><h2 id="r3TitleSmall">รายงานสรุปยอดจองและยอดปล่อยรถ (สาขา สุวินทวงศ์)</h2><p id="r3SubSmall" style="display:none;"></p></div>
       <div id="r3DateBadgeSmall" style="flex-shrink:0;margin-top:2px;"></div>
     </div>
     <div class="tbl-wrap" id="r3BodySmall"><div class="empty">กดแท็บนี้เพื่อโหลดรายงาน</div></div>
   </div>
   <div class="card">
     <div class="card-hdr-light" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
-      <div><h2 id="r3TitleBig">📊 ฝ่ายขายรถใหญ่</h2><p id="r3SubBig" style="display:none;"></p></div>
+      <div><h2 id="r3TitleBig">รายงานสรุปยอดจองและยอดปล่อยรถ (สาขา สุวินทวงศ์)</h2><p id="r3SubBig" style="display:none;"></p></div>
       <div id="r3DateBadgeBig" style="flex-shrink:0;margin-top:2px;"></div>
     </div>
     <div class="tbl-wrap" id="r3BodyBig"><div class="empty">เลือกเดือนแล้วกด ดูรายงาน</div></div>
@@ -439,7 +439,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 <!-- PAGE: RELEASE -->
 <div class="page" id="page-release">
   <div class="card" style="margin-bottom:14px;">
-    <div class="card-hdr"><div><h2>📋 รายงานการปล่อยรถ</h2><p>เลือกวันที่ปล่อยรถแล้วกดแสดงรายงาน</p></div></div>
+    <div class="card-hdr"><div><h2>📋 รายงานการปล่อยรถ (สาขา สุวินทวงศ์)</h2><p>เลือกวันที่ปล่อยรถแล้วกดแสดงรายงาน</p></div></div>
     <div class="card-body">
       <div class="filter-row" style="align-items:flex-end;gap:12px;flex-wrap:wrap;">
         <div class="frow" style="min-width:200px;"><label>วันที่ปล่อยรถ</label><input type="date" id="releaseReportDate"></div>
@@ -454,7 +454,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
   </div>
   <div class="card" id="releaseReportPreviewCard" style="display:none;">
     <div class="card-hdr">
-      <div><h2 id="releaseReportPreviewTitle">รายงานการปล่อยรถ</h2><p id="releaseReportPreviewSub">—</p></div>
+      <div><h2 id="releaseReportPreviewTitle">รายงานการปล่อยรถ (สาขา สุวินทวงศ์)</h2><p id="releaseReportPreviewSub">—</p></div>
       <span class="rec-badge" id="releaseReportCount">0 คัน</span>
     </div>
     <div class="tbl-wrap">
@@ -473,7 +473,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 <div class="page" id="page-custlist">
   <div class="card">
     <div class="card-hdr">
-      <div><h2>📋 รายชื่อลูกค้าจอง-ปล่อย</h2><p id="clSubLabel">กำลังโหลด...</p></div>
+      <div><h2>📋 รายชื่อลูกค้าจอง-ปล่อย (สาขา สุวินทวงศ์)</h2><p id="clSubLabel">กำลังโหลด...</p></div>
       <div style="display:flex;gap:8px;align-items:center;"><button class="btn btn-accent btn-sm" onclick="printCustList()">🖨️ พิมพ์รายงาน</button></div>
     </div>
   </div>
@@ -484,7 +484,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 <div class="page" id="page-summary">
   <div class="card">
     <div class="card-hdr" style="flex-wrap:wrap;gap:8px;">
-      <div><h2>📋 รายงานสรุปรวมยอดจอง-ปล่อย</h2><p id="sumSubLabel">กำลังโหลด...</p></div>
+      <div><h2>📋 รายงานสรุปรวมยอดจอง-ปล่อย (สาขา สุวินทวงศ์)</h2><p id="sumSubLabel">กำลังโหลด...</p></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.3);" onclick="changeReportDate('summary')">📅 เปลี่ยนวันที่</button>
         <button class="btn btn-accent btn-sm" onclick="printSummaryReport()">🖨️ พิมพ์รายงาน</button>
@@ -493,14 +493,14 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
   </div>
   <div class="card" id="sumCardSmall">
     <div class="card-hdr" style="background:linear-gradient(135deg,#1a5276,#2471a3);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
-      <div><h2 id="sumTitleSmall">รายงานสรุปยอดจองและยอดปล่อยรถ — ฝ่ายขายรถเล็ก</h2></div>
+      <div><h2 id="sumTitleSmall">รายงานสรุปยอดจองและยอดปล่อยรถ (สาขา สุวินทวงศ์)</h2></div>
       <div id="sumDateSmall" style="flex-shrink:0;margin-top:2px;"></div>
     </div>
     <div class="tbl-wrap" style="overflow-x:hidden;"><div id="sumBodySmall"><div class="loader"><div class="loader-spin"></div><br>กดแท็บเพื่อโหลด</div></div></div>
   </div>
   <div class="card" id="sumCardBig">
     <div class="card-hdr" style="background:linear-gradient(135deg,#1a5276,#2471a3);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
-      <div><h2 id="sumTitleBig">รายงานสรุปยอดจองและยอดปล่อยรถ — ฝ่ายขายรถใหญ่</h2></div>
+      <div><h2 id="sumTitleBig">รายงานสรุปยอดจองและยอดปล่อยรถ (สาขา สุวินทวงศ์)</h2></div>
       <div id="sumDateBig" style="flex-shrink:0;margin-top:2px;"></div>
     </div>
     <div class="tbl-wrap" style="overflow-x:hidden;"><div id="sumBodyBig"><div class="loader"><div class="loader-spin"></div><br>กดแท็บเพื่อโหลด</div></div></div>
@@ -511,7 +511,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 <div class="page" id="page-sales">
   <div class="card">
     <div class="card-hdr">
-      <div><h2>📈 รายงานการขาย</h2><p id="salesSubLabel">—</p></div>
+      <div><h2>📈 รายงานการขาย (สาขา สุวินทวงศ์)</h2><p id="salesSubLabel">—</p></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.3);" onclick="changeReportDate('sales')">📅 เปลี่ยนวันที่</button>
         <button class="btn btn-accent btn-sm" onclick="printSalesReport()">🖨️ พิมพ์รายงาน</button>
@@ -520,14 +520,14 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
   </div>
   <div class="card" id="salesCardSmall">
     <div class="card-hdr" style="background:linear-gradient(135deg,#1a5276,#2471a3);align-items:flex-start;">
-      <div><h2 id="salesTitleSmall">รายงานการขาย — ฝ่ายขายรถเล็ก</h2></div>
+      <div><h2 id="salesTitleSmall">รายงานการขาย (สาขา สุวินทวงศ์)</h2></div>
       <div id="salesDateSmall" style="flex-shrink:0;"></div>
     </div>
     <div class="tbl-wrap" id="salesBodySmall"><div class="empty">กดแท็บนี้เพื่อโหลดรายงาน</div></div>
   </div>
   <div class="card" id="salesCardBig">
     <div class="card-hdr" style="background:linear-gradient(135deg,#1a5276,#2471a3);align-items:flex-start;">
-      <div><h2 id="salesTitleBig">รายงานการขาย — ฝ่ายขายรถใหญ่</h2></div>
+      <div><h2 id="salesTitleBig">รายงานการขาย (สาขา สุวินทวงศ์)</h2></div>
       <div id="salesDateBig" style="flex-shrink:0;"></div>
     </div>
     <div class="tbl-wrap" id="salesBodyBig"><div class="empty">กดแท็บนี้เพื่อโหลดรายงาน</div></div>
@@ -823,7 +823,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 
 <div id="mModelCodeDropdown" style="display:none;position:fixed;background:#fff;border:1.5px solid var(--primary3);border-radius:9px;max-height:260px;overflow-y:auto;z-index:9000;box-shadow:0 8px 32px rgba(26,58,107,0.18);font-family:'Sarabun',sans-serif;"></div>
 
-<script src="app.js?v=20261223g"></script>
+<script src="app.js?v=20261223h"></script>
 <script src="line-share.js?v=20261223"></script>
 </body>
 </html>
