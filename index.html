@@ -249,6 +249,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
   .frow.span2,.frow.span3{grid-column:span 1;}
   .sum-grid{grid-template-columns:1fr 1fr;}
 }
+@media print{.sales-warn{display:none !important;}}
 /* รายงานการขาย: ตัวใหญ่ อ่านง่ายเมื่อส่งเป็นภาพ และไม่ตัดข้อความ */
 #page-sales{max-width:1048px;}
 .sales-warn{background:#fff4e5;border:1.5px solid #e8a020;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.7;color:#7a4a00;}
@@ -315,6 +316,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
       </div>
     </div>
     <div style="padding:14px 16px;overflow-x:auto;"><div id="scChart" style="min-height:120px;"></div></div>
+    <div id="chartWarn" style="padding:0 16px;"></div>
   </div>
   <div class="card">
     <div class="card-hdr">
@@ -490,6 +492,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
       </div>
     </div>
   </div>
+  <div id="sumWarn"></div>
   <div class="card" id="sumCardSmall">
     <div class="card-hdr" style="background:linear-gradient(135deg,#1a5276,#2471a3);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
       <div><h2 id="sumTitleSmall">รายงานสรุปยอดจองและยอดปล่อยรถ — ฝ่ายขายรถเล็ก</h2></div>
@@ -824,7 +827,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 
 <div id="mModelCodeDropdown" style="display:none;position:fixed;background:#fff;border:1.5px solid var(--primary3);border-radius:9px;max-height:260px;overflow-y:auto;z-index:9000;box-shadow:0 8px 32px rgba(26,58,107,0.18);font-family:'Sarabun',sans-serif;"></div>
 
-<script src="app.js?v=20261223c"></script>
+<script src="app.js?v=20261223d"></script>
 <script src="line-share.js"></script>
 </body>
 </html>

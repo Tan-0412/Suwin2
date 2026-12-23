@@ -512,12 +512,14 @@ function renderSCChart() {
   const chartEl = document.getElementById('scChart');
   if (!chartEl || !meta.sc.length) return;
   window._chartData = {};
+  _showWrongDept('chartWarn', filteredBookings.filter(r => _isWrongDept(r) && !isCL(r['สถานะ'])));
   const scData = {};
   meta.sc.forEach(s => {
     const name = s['ที่ปรึกษาการขาย'];
     scData[name] = { bk:0, rs:0, ers:0, bkModels:[], rsModels:[], ersModels:[], ฝ่าย:s['ฝ่าย']||'', ทีม:s['ทีม']||'', ลำดับ:parseInt(s['ลำดับ']||99), ชื่อเล่น:s['ชื่อเล่น']||name, 'ที่ปรึกษาการขาย':name };
   });
   filteredBookings.forEach(r => {
+    if (_isWrongDept(r)) return;
     const sc = r['ที่ปรึกษาการขาย'];
     if (!scData[sc]) scData[sc] = {bk:0,rs:0,ers:0,bkModels:[],rsModels:[],ersModels:[],ฝ่าย:'',ทีม:'',ลำดับ:99,ชื่อเล่น:sc,'ที่ปรึกษาการขาย':sc};
     if (isBK(r['สถานะ'])||isEBK(r['สถานะ'])) { scData[sc].bk++; scData[sc].bkModels.push(r['รุ่นรถ']||'—'); }
@@ -2063,9 +2065,11 @@ async function runSummaryReport() {
   ['sumBodySmall','sumBodyBig'].forEach(id => { document.getElementById(id).innerHTML = '<div class="loader"><div class="loader-spin"></div><br>กำลังโหลด...</div>'; });
   try {
     const dAll = await callGS({ action: 'getBookings' });
-    const allRows = dAll.data || [];
+    const rawRows = dAll.data || [];
     const rDate = window._reportDate || new Date();
     const curYM = rDate.getFullYear()+'-'+String(rDate.getMonth()+1).padStart(2,'0');
+    const allRows = rawRows.filter(r => !_isWrongDept(r));
+    _showWrongDept('sumWarn', rawRows.filter(r => _isWrongDept(r) && !isCL(r['สถานะ']) && (!r['วันที่ปล่อย'] || dateMatchMonth(r['วันที่ปล่อย'], curYM))));
     const curRows  = allRows.filter(r => dateMatchMonth(r['วันที่จอง'], curYM));
     const prevRows = allRows.filter(r => !dateMatchMonth(r['วันที่จอง'], curYM));
     const today = rDate.toLocaleDateString('th-TH',{year:'numeric',month:'long',day:'numeric'});
@@ -2207,6 +2211,23 @@ function _salesModel1(r) {
 // รุ่นนี้เป็นของอีกฝ่ายหรือไม่ (เช่น 3T ห้ามอยู่ในตารางรถเล็ก)
 function _salesOtherDept(dept, m1) {
   return SALES_DEPTS.some(d => d !== dept && d.order.some(o => _salesNorm(o) === _salesNorm(m1)));
+}
+
+// รายการที่รุ่นรถเป็นคนละฝ่ายกับ SC (เช่น 3T ลงในชื่อ SC ฝั่งรถเล็ก)
+function _isWrongDept(r) {
+  const sc = meta.sc.find(s => s['ที่ปรึกษาการขาย'] === r['ที่ปรึกษาการขาย']);
+  const dept = sc && SALES_DEPTS.find(d => (sc['ฝ่าย']||'').includes(d.key));
+  const m1 = dept ? _salesModel1(r) : '';
+  return !!m1 && _salesOtherDept(dept, m1);
+}
+
+function _showWrongDept(boxId, rows) {
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  box.innerHTML = rows.length
+    ? `<div class="sales-warn">⚠️ มี ${rows.length} รายการที่รุ่นรถเป็นคนละฝ่ายกับ SC จึงไม่นับในยอดราย SC กรุณาตรวจชื่อ SC (รถใหญ่ใช้ชื่อที่มี . ต่อท้าย)<br>`
+      + rows.map(r => escHtml(`${r['ที่ปรึกษาการขาย']} · ${r['ชื่อลูกค้า']||'—'} · ${_salesModel1(r)} · จอง ${r['วันที่จอง']||'—'}`)).join('<br>') + '</div>'
+    : '';
 }
 
 // คอลัมน์รุ่น (รุ่นรถ1 จากชีต Model) ของแต่ละฝ่าย
