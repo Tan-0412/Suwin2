@@ -30,6 +30,12 @@
     await baseLoad();
     if ($('page-dashboard').classList.contains('active')) { render(); loadForecast(); }
   };
+  // แดชบอร์ดเป็นหน้าแรก: วาดซ้ำเมื่อโหลดครบ (ข้อมูลตั้งค่าอาจมาหลังข้อมูลจอง)
+  const baseAll = loadAll;
+  loadAll = async function () {
+    await baseAll();
+    if ($('page-dashboard').classList.contains('active')) render();
+  };
   window.setDashMonth = v => { if (v) { ym = v; render(); } };
 
   const KEYS = [['ebk','คาดจอง'],['nw','จองใหม่','(จองในเดือน)'],['sum','รวมยอดจอง'],['ers','คาดปล่อย'],['rs','ปล่อยแล้ว','(ในเดือน)'],['cl','ถอนจอง']];

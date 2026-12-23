@@ -319,8 +319,8 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 
 <!-- TABS -->
 <div class="tabs">
-  <div class="tab active" onclick="switchTab('booking')" id="tab-booking">📋 บันทึกการจองและปล่อยรถ</div>
-  <div class="tab" onclick="switchTab('dashboard')" id="tab-dashboard">🏠 แดชบอร์ด</div>
+  <div class="tab active" onclick="switchTab('dashboard')" id="tab-dashboard">🏠 แดชบอร์ด</div>
+  <div class="tab" onclick="switchTab('booking')" id="tab-booking">📋 บันทึกการจองและปล่อยรถ</div>
   <div class="tab" onclick="toggleRepMenu()" id="tab-reports">📊 รายงาน ▾</div>
   <div class="tab" onclick="switchTab('target')" id="tab-target">🎯 เป้าจำหน่าย</div>
   <div class="tab" onclick="switchTab('addmodel')" id="tab-addmodel">🚛 เพิ่มรุ่นรถ</div>
@@ -338,13 +338,13 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
   <div class="tab" onclick="switchTab('salesum')" id="tab-salesum">📈 สรุปรายงานการขาย</div>
 </div>
 
-<div class="page" id="page-dashboard">
+<div class="page active" id="page-dashboard">
   <div class="db-head"><h2 id="dbTitle">แดชบอร์ดการขาย (สาขา สุวินทวงศ์)</h2><input type="month" id="dbMonth" onchange="setDashMonth(this.value)"></div>
   <div id="dbBody"></div>
 </div>
 
 <!-- PAGE: BOOKING -->
-<div class="page active" id="page-booking">
+<div class="page" id="page-booking">
   <div class="sum-grid" id="sumGrid">
     <div class="sum-card" style="border-left-color:var(--primary3);"><div class="sum-val" id="sAll">—</div><div class="sum-lbl">🤍 ทั้งหมด</div></div>
     <div class="sum-card" style="border-left-color:#d97706;"><div class="sum-val" id="sEBK" style="color:#d97706;">—</div><div class="sum-lbl">💛 คาดจอง</div></div>
@@ -880,8 +880,8 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 
 <div id="mModelCodeDropdown" style="display:none;position:fixed;background:#fff;border:1.5px solid var(--primary3);border-radius:9px;max-height:260px;overflow-y:auto;z-index:9000;box-shadow:0 8px 32px rgba(26,58,107,0.18);font-family:'Sarabun',sans-serif;"></div>
 
-<script src="app.js?v=20261223k"></script>
-<script src="dashboard.js?v=4"></script>
+<script src="app.js?v=20261223l"></script>
+<script src="dashboard.js?v=5"></script>
 <script src="line-share.js?v=20261223"></script>
 </body>
 </html>
