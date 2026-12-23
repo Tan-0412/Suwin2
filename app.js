@@ -2335,7 +2335,7 @@ function renderSalesDept(dept, allRows, curYM, today) {
   const n = Math.max(cols.length, 1);
   const hdr = cls => cols.length ? cols.map(c => `<th class="${cls}">${escHtml(c).replace(/,/g,',<wbr>')}</th>`).join('') : `<th class="${cls}">—</th>`;
   if (!cols.length) { bodyEl.innerHTML = '<div class="empty">ไม่มีข้อมูลรุ่นรถ (ตรวจสอบคอลัมน์ รุ่นรถ1 ในชีต Model)</div>'; return; }
-  bodyEl.innerHTML = `<table class="sum-table sales-table" style="width:${220 + 66*classes.length}px;"><colgroup><col style="width:220px;">${classes.map(()=>'<col style="width:66px;">').join('')}</colgroup><thead>
+  bodyEl.innerHTML = `<table class="sum-table sales-table" style="width:100%;min-width:${220 + 48*classes.length}px;" data-capw="${220 + 66*classes.length}"><colgroup><col style="width:${(22000/(220 + 66*classes.length)).toFixed(3)}%;">${classes.map(()=>`<col style="width:${(6600/(220 + 66*classes.length)).toFixed(3)}%;">`).join('')}</colgroup><thead>
     <tr><th rowspan="2" class="th-carry" style="text-align:left;">ที่ปรึกษาการขาย (SC)</th><th rowspan="2" class="th-bk">ยกมา</th><th colspan="${n}" class="th-bk">จองใหม่ (จองในเดือน)</th><th rowspan="2" class="th-total">รวม<br>ยอดจอง</th><th colspan="${n+1}" class="th-rs">ปล่อยเดือนนี้</th></tr>
     <tr>${hdr('th-bk')}${hdr('th-rs')}<th class="th-rs rs-total-col">รวม<br>ปล่อย</th></tr>
   </thead><tbody>${tbody}</tbody><tfoot><tr class="row-grand"><td class="name-cell">รวมทั้งหมด</td>${sumCells(grand)}</tr></tfoot></table>`;

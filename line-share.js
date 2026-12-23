@@ -483,6 +483,9 @@
     const saved = nodes.map(n => [n, n.style.cssText]);
     nodes.forEach(n => { n.style.overflow = 'visible'; });
     const table = fitTable && el.querySelector('table');
+    const oldTableW = table && table.style.width;
+    // รูปที่ส่ง LINE ใช้ความกว้างเต็มแบบเดิม ไม่ว่าจอจะกว้างเท่าไร
+    if (table && table.dataset.capw) table.style.width = table.dataset.capw + 'px';
     if (table) el.style.width = table.offsetWidth + 'px';
     try {
       const w = Math.ceil(Math.max(el.scrollWidth, el.offsetWidth));
@@ -505,6 +508,7 @@
       return { full, prev };
     } finally {
       saved.forEach(([n, css]) => { n.style.cssText = css; });
+      if (table) table.style.width = oldTableW;
       if (bar) bar.remove();
       if (undoFill) undoFill();
     }
