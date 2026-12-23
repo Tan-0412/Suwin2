@@ -34,7 +34,7 @@
     $('tab-reports').classList.toggle('active', isRep);
     $('tab-reports').textContent = (isRep ? $('tab-' + tab).textContent : '📊 รายงาน') + ' ▾';
     if (tab === 'dashboard') { render(); loadForecast(); }
-    else { sel = null; closePop(); $('dbInfo')?.remove(); }
+    else { sel = null; closePop(); $('dbChip')?.remove(); $('dbTip')?.remove(); }
   };
   const baseLoad = loadBookings;
   loadBookings = async function () {
@@ -50,6 +50,17 @@
   window.setDashMonth = v => { if (v) { ym = v; sel = null; closePop(); render(); } };
 
   const KEYS = [['ebk','คาดจอง'],['nw','จองใหม่','(จองในเดือน)'],['sum','รวมยอดจอง'],['ers','คาดปล่อย'],['rs','ปล่อยแล้ว','(ในเดือน)'],['cl','ถอนจอง']];
+  // ไอคอนกล่องสรุป กำหนดสี/ขนาดใน SVG เลย รูปที่ส่ง LINE จะได้ไม่เพี้ยน
+  const ICONS = {
+    ebk: ['#8a5a00', '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'],
+    nw: ['#0f6e56', '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M12 11v6M9 14h6"/>'],
+    sum: ['#1c3766', '<path d="M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/>'],
+    ers: ['#a34a0c', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+    rs: ['#1f7a33', '<path d="M3 16v-4l2-5h14l2 5v4zM3 12h18M6 16v3M18 16v3M7 14h1M16 14h1"/>'],
+    cl: ['#b42318', '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>'],
+  };
+  const icon = k => `<i class="db-ico ${k}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ICONS[k][0]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k][1]}</svg></i>`;
+
   const fcReady = () => !!fc && !!fc.pup[0] && 'other' in fc.pup[0] && fc.period.includes(thMonthYear(ym));
 
   const modelOf = r => _salesModel1(r) || 'อื่นๆ';
@@ -171,7 +182,7 @@
 
     const kpi = (k, val) => num(val, k, t.list[k], `${(KEYS.find(x => x[0] === k) || [k, 'จองยกมา'])[1]} · ${dept.name}`);
     return `<section class="card db-dept ${d}${sel && sel.d !== d ? ' db-dim' : ''}"><h3>${dept.name}</h3>
-      <div class="db-kpis">${KEYS.map(([k, l, small]) => `<div class="${k}"><strong>${kpi(k, t[k])}</strong><span>${l}${small ? ` <small>${small}</small>` : ''}</span>${k === 'sum' ? `<small class="db-sub">(ยกมา <b>${kpi('carry', t.carry)}</b> + จองใหม่ <b>${kpi('nw', t.nw)}</b>)</small>` : ''}</div>`).join('')}</div>
+      <div class="db-kpis">${KEYS.map(([k, l, small]) => `<div class="${k}">${icon(k)}<em class="db-kv"><strong>${kpi(k, t[k])}</strong><span>${l}${small ? ` <small>${small}</small>` : ''}</span>${k === 'sum' ? `<small class="db-sub">(ยกมา <b>${kpi('carry', t.carry)}</b> + จองใหม่ <b>${kpi('nw', t.nw)}</b>)</small>` : ''}</em></div>`).join('')}</div>
       <div class="db-scroll"><table class="db-table"><thead><tr><th>ทีม / SC</th>${KEYS.map(k => `<th>${k[1]}</th>`).join('')}</tr></thead>${rows || ''}</table></div>
       <h4>ยอดจองทั้งหมด (แยกตามรุ่น)</h4>${bars || '<div class="empty">ไม่มีข้อมูล</div>'}${sourceHtml(dept, people, f)}</section>`;
   }
@@ -194,39 +205,65 @@
     document.body.appendChild(el);
   }
 
-  // กล่องคำอธิบายของสิ่งที่เลือก
-  function renderInfo(groups) {
-    $('dbInfo')?.remove();
-    if (!sel || !$('page-dashboard').classList.contains('active')) return;
-    const g = groups.find(x => x[0].suffix === sel.d);
-    if (!g) return;
+  // tooltip ลอยตามเมาส์ บอกรายละเอียดของ SC / ทีม / รุ่น / ที่มา ที่ชี้อยู่
+  let groupsNow = [];
+  const titleOf = (x, dept, people) => x.type === 'sc' ? `SC: ${x.v} · ${teamLabel(dept.name, (people.find(p => p.name === x.v) || {}).team)}`
+    : x.type === 'team' ? teamLabel(dept.name, x.v)
+    : `${x.type === 'model' ? 'รุ่น' : 'ที่มา'}: ${x.v} · ${dept.name}`;
+  const hideTip = () => $('dbTip')?.remove();
+  function showTip(e) {
+    const target = e.target.closest('[data-sel]');
+    const x = target && !e.target.closest('[data-pop]') && sels[target.dataset.sel];
+    const g = x && groupsNow.find(y => y[0].suffix === x.d);
+    if (!g) return hideTip();
     const [dept, people] = g;
+    // ถ้ากรองอยู่ในฝ่ายเดียวกัน tooltip นับตามตัวกรองนั้นด้วย
+    const filters = sel && sel.d === x.d ? [sel, x] : [x];
+    const chosen = people.filter(p => filters.every(f => personOk(f, p)));
+    const ok = r => filters.every(f => recOk(f, r));
     const teamOf = Object.fromEntries(people.map(p => [p.name, p.team]));
-    const chosen = people.filter(p => personOk(sel, p));
-    const list = newest(chosen.flatMap(p => [...p.carry, ...p.nw]).filter(r => recOk(sel, r)), 'วันที่จอง');
-    const released = chosen.flatMap(p => p.rs).filter(r => recOk(sel, r)).length;
-    const title = sel.type === 'sc' ? `SC: ${sel.v} · ${teamLabel(dept.name, teamOf[sel.v])}`
-      : sel.type === 'team' ? teamLabel(dept.name, sel.v)
-      : `${sel.type === 'model' ? 'รุ่น' : 'ที่มา'}: ${sel.v} · ${dept.name}`;
-    const el = document.createElement('div');
-    el.id = 'dbInfo';
-    el.innerHTML = `<header><div><b>${escHtml(title)}</b><br>รวมยอดจอง ${list.length} คัน · ปล่อยในเดือน ${released} คัน</div><button type="button" aria-label="ยกเลิกการเลือก">✕</button></header>` +
-      table(['วันที่จอง','ชื่อรุ่นรถ','SC / ทีม'], list.map(r => [day(r['วันที่จอง']), carName(r), `${r['ที่ปรึกษาการขาย']} / ${teamOf[r['ที่ปรึกษาการขาย']]}`]));
-    el.querySelector('button').onclick = () => { sel = null; render(); };
+    const list = newest(chosen.flatMap(p => [...p.carry, ...p.nw]).filter(ok), 'วันที่จอง');
+    const released = chosen.flatMap(p => p.rs).filter(ok).length;
+    const el = $('dbTip') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'dbTip' }));
+    el.innerHTML = `<header><b>${escHtml(titleOf(x, dept, people))}</b><br>รวมยอดจอง ${list.length} คัน · ปล่อยในเดือน ${released} คัน</header>`
+      + (list.length ? table(['วันที่จอง','ชื่อรุ่นรถ','SC / ทีม'], list.slice(0, 8).map(r => [day(r['วันที่จอง']), carName(r), `${r['ที่ปรึกษาการขาย']} / ${teamOf[r['ที่ปรึกษาการขาย']]}`])) : '')
+      + (list.length > 8 ? `<p>และอีก ${list.length - 8} คัน</p>` : '');
+    // วางข้างเมาส์ ไม่ให้ล้นขอบจอ
+    const w = el.offsetWidth, h = el.offsetHeight;
+    el.style.left = Math.max(8, e.clientX + 14 + w > innerWidth ? e.clientX - w - 14 : e.clientX + 14) + 'px';
+    el.style.top = Math.max(8, e.clientY + 14 + h > innerHeight ? e.clientY - h - 14 : e.clientY + 14) + 'px';
+  }
+
+  // ป้ายเล็กบอกว่ากรองอะไรอยู่ กดเพื่อยกเลิก
+  function renderChip(groups) {
+    groupsNow = groups;
+    $('dbChip')?.remove(); hideTip();
+    const g = sel && groups.find(y => y[0].suffix === sel.d);
+    if (!g || !$('page-dashboard').classList.contains('active')) return;
+    const el = Object.assign(document.createElement('button'), { id: 'dbChip', type: 'button', textContent: `${titleOf(sel, ...g)}  ✕` });
+    el.onclick = () => { sel = null; render(); };
     document.body.appendChild(el);
   }
 
   $('dbBody').addEventListener('click', e => {
     const p = e.target.closest('[data-pop]');
-    if (p) return openPop(pops[p.dataset.pop]);
+    if (p) { hideTip(); return openPop(pops[p.dataset.pop]); }
     const s = e.target.closest('[data-sel]');
     if (!s) return;
-    const next = sels[s.dataset.sel];
-    sel = sel && sel.d === next.d && sel.type === next.type && sel.v === next.v ? null : next;
+    const i = s.dataset.sel, next = sels[i];
+    const off = sel && sel.d === next.d && sel.type === next.type && sel.v === next.v;
+    sel = off ? null : next;
     render();
+    // แตะบนมือถือหรือคลิก: โชว์ tooltip ของสิ่งที่เลือกตรงจุดนั้น
+    const again = document.querySelector(`#dbBody [data-sel="${i}"]`);
+    if (!off && again) showTip({ target: again, clientX: e.clientX, clientY: e.clientY });
   });
+  $('dbBody').addEventListener('mousemove', showTip);
+  $('dbBody').addEventListener('mouseleave', hideTip);
+  addEventListener('scroll', hideTip, true);
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    hideTip();
     if ($('dbPop')) closePop(); else if (sel) { sel = null; render(); }
   });
 
@@ -249,6 +286,6 @@
       ${goal ? `<i><b style="width:${Math.min(pct, 100)}%"></b></i><div><span>${pct}% ของเป้า</span><strong>${all.rs >= goal ? 'ถึงเป้าแล้ว' : 'ขาดอีก ' + (goal - all.rs) + ' คัน'}</strong></div>` : '<span>ยังไม่ได้ตั้งเป้าของเดือนนี้</span>'}</div>
       <div class="db-grid">${groups.map(g => deptHtml(...g)).join('')}</div>
       <p class="db-note">รวมยอดจอง = ยกมา + จองใหม่ · คาดจองและคาดปล่อยมาจากชีทที่แชร์ · คลิกตัวเลขเพื่อดูรายชื่อ คลิกชื่อ SC ทีม รุ่น หรือที่มาเพื่อกรอง</p>`;
-    renderInfo(groups);
+    renderChip(groups);
   }
 })();
