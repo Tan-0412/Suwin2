@@ -84,6 +84,7 @@ function switchTab(tab) {
   if (tab === 'report3' && scriptUrl) runReport3();
   if (tab === 'custlist' && scriptUrl) runCustListReport();
   if (tab === 'summary' && scriptUrl) runSummaryReport();
+  if (tab === 'sales' && scriptUrl) runSalesReport();
   if (tab === 'release') initReleaseReportPage();
   if (tab === 'addmodel') initModelForm();
 }
@@ -1605,9 +1606,10 @@ function confirmDatePick() {
   if (target === 'report2') runReport2();
   else if (target === 'report3') runReport3();
   else if (target === 'summary') runSummaryReport();
+  else if (target === 'sales') runSalesReport();
   toast('✅ เปลี่ยนวันที่แล้ว', 'ok');
 }
-function changeReportDate(target) { openDatePick(target, target==='report2'?'รายงานยอดจองและปล่อยรถ':'Daily SC Performance'); }
+function changeReportDate(target) { openDatePick(target, {report2:'รายงานยอดจองและปล่อยรถ', summary:'รายงานสรุปรวมยอดจอง-ปล่อย', sales:'รายงานการขาย'}[target] || 'Daily SC Performance'); }
 
 // ════════════════════════════════════════
 //  RELEASE REPORT
@@ -1654,9 +1656,6 @@ function openReleaseReport(i) {
   const r = filteredBookings[i];
   if (!r) return;
   _releaseRowIdx = i;
-  // รีเซ็ตสถานะปลดล็อกจากครั้งก่อนก่อนใส่ค่า (กันช่องวันที่ยังเป็น type=date แล้วค่า dd/mm/yyyy ถูกล้างทิ้ง)
-  { const rd = document.getElementById('rl-release-date'); rd.type = 'text'; rd.readOnly = true; rd.classList.add('input-readonly');
-    document.getElementById('rl-sc-sel').style.display = 'none'; document.getElementById('rl-sc').style.display = ''; }
   document.getElementById('rl-customer').value     = r['ชื่อลูกค้า']||'';
   document.getElementById('rl-rcv-customer').value = r['ลูกค้ารับรถ']||r['ชื่อลูกค้า']||'';
   document.getElementById('rl-plate').value        = r['เลขทะเบียน']||'';
@@ -2183,6 +2182,158 @@ function renderSummary(type, scList, curRows, prevRows, allRows, srcCols, fixedS
 }
 
 function printSummaryReport() { window.print(); }
+
+// ════════════════════════════════════════
+//  SALES REPORT (รายงานการขาย)
+// ════════════════════════════════════════
+const SALES_DEPTS = [
+  { suffix:'Small', key:'เล็ก', name:'ฝ่ายขายรถเล็ก', order:['STD','SPC','CAB 4','CAB 4 HR','MU-X'] },
+  { suffix:'Big',   key:'ใหญ่', name:'ฝ่ายขายรถใหญ่', order:['2T','3T','6W','10W,12W','T/H'] },
+];
+const SALES_OTHER = 'อื่นๆ';
+const _salesNorm = s => String(s||'').trim().toUpperCase();
+
+// รุ่นรถ1 ของรายการจอง: หาจากรหัสรุ่นรถก่อน ถ้าไม่มีจึงหาจากรุ่นรถ
+function _salesModel1(r) {
+  const list = meta.model || [];
+  let found = _findModelByCode(r['รหัสรุ่นรถ']);
+  if (!found || !_salesNorm(found['รุ่นรถ1'])) {
+    const g = _salesNorm(r['รุ่นรถ']);
+    found = g ? list.find(m => _salesNorm(m['รุ่นรถ']) === g && _salesNorm(m['รุ่นรถ1'])) : null;
+  }
+  return found ? String(found['รุ่นรถ1']).trim() : '';
+}
+
+// คอลัมน์รุ่น (รุ่นรถ1 จากชีต Model) ของแต่ละฝ่าย
+function _salesColumns(dept) {
+  const cols = new Map();
+  (meta.model||[]).forEach(m => {
+    const m1 = String(m['รุ่นรถ1']||'').trim();
+    if (!m1) return;
+    const group = String(m['ฝ่าย'] || ((meta.isuzu||[]).find(i => _salesNorm(i['รุ่นรถ']) === _salesNorm(m['รุ่นรถ']))||{})['กลุ่มรถ'] || '');
+    const mine = group ? group.includes(dept.key) : dept.order.some(o => _salesNorm(o) === _salesNorm(m1));
+    if (mine && !cols.has(_salesNorm(m1))) cols.set(_salesNorm(m1), m1);
+  });
+  const rank = m => { const i = dept.order.findIndex(o => _salesNorm(o) === _salesNorm(m)); return i < 0 ? 999 : i; };
+  return [...cols.values()].sort((a,b) => rank(a) - rank(b));
+}
+
+// ยอดจอง = ยกมา + จองเดือนนี้ ที่ยังไม่ปล่อย (เกณฑ์สถานะเหมือนรายงานสรุปรวม) / ยอดปล่อย = วันที่ปล่อยในเดือน
+function _salesRowsForSC(name, allRows, curYM) {
+  const mine = allRows.filter(r => r['ที่ปรึกษาการขาย'] === name);
+  const [y, m] = curYM.split('-').map(Number);
+  const monthStart = new Date(y, m-1, 1).getTime();
+  const thisMonth = mine.filter(r => dateMatchMonth(r['วันที่จอง'], curYM) && !isCL(r['สถานะ']));
+  const carry = mine.filter(r => !dateMatchMonth(r['วันที่จอง'], curYM) && parseThDate(r['วันที่จอง']) < monthStart
+                                 && (isBK(r['สถานะ']) || isERS(r['สถานะ'])));
+  return {
+    bk: [...carry, ...thisMonth].filter(r => !r['วันที่ปล่อย']),
+    rs: mine.filter(r => r['วันที่ปล่อย'] && dateMatchMonth(r['วันที่ปล่อย'], curYM)),
+  };
+}
+
+async function runSalesReport() {
+  SALES_DEPTS.forEach(d => { document.getElementById('salesBody'+d.suffix).innerHTML = '<div class="loader"><div class="loader-spin"></div><br>กำลังโหลด...</div>'; });
+  try {
+    const dAll = await callGS({ action: 'getBookings' });
+    const allRows = dAll.data || [];
+    const rDate = window._reportDate || new Date();
+    const curYM = rDate.getFullYear()+'-'+String(rDate.getMonth()+1).padStart(2,'0');
+    const today = thDateFull(rDate);
+    document.getElementById('salesSubLabel').textContent = `ข้อมูล ณ วันที่ ${today} — ประจำเดือน ${thMonthYear(curYM)}`;
+    window._salesTitle = `รายงานการขาย ประจำเดือน ${thMonthYear(curYM)}`;
+    window._salesDate = today;
+    window._salesTips = 0;
+    SALES_DEPTS.forEach(d => renderSalesDept(d, allRows, curYM, today));
+  } catch(e) {
+    window._salesTitle = '';
+    SALES_DEPTS.forEach(d => { document.getElementById('salesBody'+d.suffix).innerHTML = `<div class="empty">❌ ${escHtml(e.message)}</div>`; });
+  }
+}
+
+function renderSalesDept(dept, allRows, curYM, today) {
+  const bodyEl = document.getElementById('salesBody'+dept.suffix);
+  document.getElementById('salesDate'+dept.suffix).innerHTML = `<span class="date-badge-r3"><span class="lbl">ณ วันที่</span><span class="val">${today}</span></span>`;
+  const scList = meta.sc.filter(s => (s['ฝ่าย']||'').includes(dept.key))
+    .sort((a,b) => (a['ทีม']||'').localeCompare(b['ทีม']||'','th') || parseInt(a['ลำดับ']||99)-parseInt(b['ลำดับ']||99));
+  if (!scList.length) { bodyEl.innerHTML = '<div class="empty">ไม่มี SC ในฝ่ายนี้</div>'; return; }
+
+  const people = scList.map(s => ({ name:s['ที่ปรึกษาการขาย'], team:s['ทีม']||'(ไม่ระบุ)', ..._salesRowsForSC(s['ที่ปรึกษาการขาย'], allRows, curYM) }));
+
+  // เพิ่มคอลัมน์ให้รุ่นที่มียอดจริงแต่ยังไม่อยู่ในรายการ และ "อื่นๆ" สำหรับคันที่จับคู่รุ่นไม่ได้
+  const cols = _salesColumns(dept);
+  let hasOther = false;
+  people.forEach(p => [...p.bk, ...p.rs].forEach(r => {
+    const m1 = _salesModel1(r);
+    if (!m1) hasOther = true;
+    else if (!cols.some(c => _salesNorm(c) === _salesNorm(m1))) cols.push(m1);
+  }));
+  if (hasOther) cols.push(SALES_OTHER);
+
+  const byModel = (rows, col) => rows.filter(r => _salesNorm(_salesModel1(r) || SALES_OTHER) === _salesNorm(col));
+  const counts = p => [...cols.map(c => byModel(p.bk,c).length), p.bk.length, ...cols.map(c => byModel(p.rs,c).length), p.rs.length];
+  const classes = [...cols.map(()=>'td-bk'), 'td-total', ...cols.map(()=>'td-rs'), 'rs-total-col'];
+  const zero = () => classes.map(()=>0);
+  const add = (a,b) => a.map((v,i) => v + b[i]);
+  const sumCells = vals => vals.map((v,i) => `<td class="${classes[i]} td-num">${v}</td>`).join('');
+
+  const cell = (rows, cls, label, dateField) => {
+    if (!rows.length) return `<td class="${cls} td-num td-zero">0</td>`;
+    const key = `_sales_${window._salesTips++}`;
+    window[key] = rows.map(r => ({ date: fmtDate(r[dateField]||''), name: escHtml(r['ชื่อลูกค้า']), model: escHtml(r['ชื่อรุ่นรถ']||r['รายละเอียดรถ']||r['รุ่นรถ']) }));
+    const enc = encodeURIComponent(label).replace(/'/g,'%27');
+    return `<td class="${cls} td-num sum-clickable" style="cursor:pointer;" onmouseenter="showSumTip(event,'${enc}','${key}')" onmouseleave="hideSumTip()">${rows.length}</td>`;
+  };
+
+  const teams = {};
+  people.forEach(p => { (teams[p.team] = teams[p.team] || []).push(p); });
+  let grand = zero(), tbody = '';
+  Object.entries(teams).forEach(([team, members]) => {
+    let sub = zero();
+    tbody += `<tr class="row-team"><td colspan="${classes.length+1}" style="text-align:left;padding-left:14px;">ทีม ${escHtml(team)}</td></tr>`;
+    members.forEach((p, idx) => {
+      const bkCells = cols.map(c => cell(byModel(p.bk,c), 'td-bk', `รวมจองปัจจุบัน · ${c} · ${p.name}`, 'วันที่จอง')).join('');
+      const rsCells = cols.map(c => cell(byModel(p.rs,c), 'td-rs', `ยอดปล่อย · ${c} · ${p.name}`, 'วันที่ปล่อย')).join('');
+      tbody += `<tr class="${idx%2===0?'row-odd':'row-even'}"><td class="name-cell">${escHtml(p.name)}</td>`
+        + bkCells + cell(p.bk, 'td-total', `รวมจองปัจจุบัน · ${p.name}`, 'วันที่จอง')
+        + rsCells + cell(p.rs, 'rs-total-col', `ยอดปล่อย · ${p.name}`, 'วันที่ปล่อย') + '</tr>';
+      sub = add(sub, counts(p));
+    });
+    tbody += `<tr class="row-team-total"><td class="name-cell">รวม ทีม ${escHtml(team)}</td>${sumCells(sub)}</tr>`;
+    grand = add(grand, sub);
+  });
+
+  const n = Math.max(cols.length, 1);
+  const hdr = cls => cols.length ? cols.map(c => `<th class="${cls}">${escHtml(c)}</th>`).join('') : `<th class="${cls}">—</th>`;
+  if (!cols.length) { bodyEl.innerHTML = '<div class="empty">ไม่มีข้อมูลรุ่นรถ (ตรวจสอบคอลัมน์ รุ่นรถ1 ในชีต Model)</div>'; return; }
+  bodyEl.innerHTML = `<table class="sum-table sales-table"><colgroup><col style="width:16%;">${classes.map(()=>`<col style="width:${(84/classes.length).toFixed(3)}%;">`).join('')}</colgroup><thead>
+    <tr><th rowspan="2" class="th-carry" style="text-align:left;">SC</th><th colspan="${n+1}" class="th-bk">ยอดจอง (ยกมา + เดือนนี้)</th><th colspan="${n+1}" class="th-rs">ปล่อยเดือนนี้</th></tr>
+    <tr>${hdr('th-bk')}<th class="th-total">รวมจอง</th>${hdr('th-rs')}<th class="th-rs rs-total-col" style="font-size:11px;">รวมปล่อย</th></tr>
+  </thead><tbody>${tbody}</tbody><tfoot><tr class="row-grand"><td class="name-cell">รวมทั้งหมด</td>${sumCells(grand)}</tr></tfoot></table>`;
+}
+
+function printSalesReport() {
+  if (!window._salesTitle) { toast('กรุณารอให้รายงานโหลดเสร็จก่อน', 'err'); return; }
+  const style = `<style>
+    *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}
+    .sales-block{page-break-inside:avoid;margin-bottom:14px;}
+    .sales-block h3{margin:0 0 6px;color:#1a3a6b;font-size:11pt;}
+    .sum-table{table-layout:fixed;}
+    .sum-table th,.sum-table td{border:1px solid #b8c4da;padding:4px 3px;font-size:8.5pt;}
+    .sum-table th{color:#000!important;}
+    .sum-table .th-carry{background:#aed6f1!important;}.sum-table .th-bk{background:#fad7a0!important;}
+    .sum-table .th-total{background:#a9cce3!important;}.sum-table .th-rs{background:#a9dfbf!important;}
+    .sum-table .name-cell{text-align:left;font-weight:600;}
+    .sum-table .td-total{background:#d6eaf8!important;font-weight:700;}
+    .sum-table .rs-total-col{background:#a9dfbf!important;font-weight:700;}
+    .sum-table .td-zero{color:#bbb;}
+    .sum-table .row-team td{background:#c8b3e0!important;text-align:left;font-weight:700;}
+    .sum-table .row-team-total td{background:#d6eaf8!important;font-weight:700;}
+    .sum-table tfoot tr.row-grand td{background:#5b3d8c!important;color:#fff!important;font-weight:700;font-size:10pt;}
+  </style>`;
+  const blocks = SALES_DEPTS.map(d => `<div class="sales-block"><h3>📊 ${d.name}</h3>${document.getElementById('salesBody'+d.suffix).innerHTML}</div>`).join('');
+  openPrint(window._salesTitle, window._salesDate, style + blocks);
+}
 
 // ════════════════════════════════════════
 //  CUSTLIST REPORT

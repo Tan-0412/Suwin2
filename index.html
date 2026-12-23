@@ -277,6 +277,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
   <div class="tab" onclick="switchTab('release')" id="tab-release">📋 รายงานปล่อยรถ</div>
   <div class="tab" onclick="switchTab('custlist')" id="tab-custlist">📋 รายชื่อลูกค้าจอง-ปล่อย</div>
   <div class="tab" onclick="switchTab('summary')" id="tab-summary">📋 รายงานสรุปรวมยอดจอง-ปล่อย</div>
+  <div class="tab" onclick="switchTab('sales')" id="tab-sales">📈 รายงานการขาย</div>
   <div class="tab" onclick="switchTab('target')" id="tab-target">🎯 เป้าจำหน่าย</div>
   <div class="tab" onclick="switchTab('addmodel')" id="tab-addmodel">🚛 เพิ่มรุ่นรถ</div>
   <div class="tab" onclick="switchTab('setup')" id="tab-setup">⚙️ ตั้งค่า</div>
@@ -491,6 +492,33 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
       <div id="sumDateBig" style="flex-shrink:0;margin-top:2px;"></div>
     </div>
     <div class="tbl-wrap" style="overflow-x:hidden;"><div id="sumBodyBig"><div class="loader"><div class="loader-spin"></div><br>กดแท็บเพื่อโหลด</div></div></div>
+  </div>
+</div>
+
+<!-- PAGE: SALES -->
+<div class="page" id="page-sales">
+  <div class="card">
+    <div class="card-hdr">
+      <div><h2>📈 รายงานการขาย</h2><p id="salesSubLabel">—</p></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.3);" onclick="changeReportDate('sales')">📅 เปลี่ยนวันที่</button>
+        <button class="btn btn-accent btn-sm" onclick="printSalesReport()">🖨️ พิมพ์รายงาน</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-hdr" style="background:linear-gradient(135deg,#1a5276,#2471a3);align-items:flex-start;">
+      <div><h2>รายงานการขาย — ฝ่ายขายรถเล็ก</h2></div>
+      <div id="salesDateSmall" style="flex-shrink:0;"></div>
+    </div>
+    <div class="tbl-wrap" id="salesBodySmall"><div class="empty">กดแท็บนี้เพื่อโหลดรายงาน</div></div>
+  </div>
+  <div class="card">
+    <div class="card-hdr" style="background:linear-gradient(135deg,#1a5276,#2471a3);align-items:flex-start;">
+      <div><h2>รายงานการขาย — ฝ่ายขายรถใหญ่</h2></div>
+      <div id="salesDateBig" style="flex-shrink:0;"></div>
+    </div>
+    <div class="tbl-wrap" id="salesBodyBig"><div class="empty">กดแท็บนี้เพื่อโหลดรายงาน</div></div>
   </div>
 </div>
 
@@ -783,7 +811,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 
 <div id="mModelCodeDropdown" style="display:none;position:fixed;background:#fff;border:1.5px solid var(--primary3);border-radius:9px;max-height:260px;overflow-y:auto;z-index:9000;box-shadow:0 8px 32px rgba(26,58,107,0.18);font-family:'Sarabun',sans-serif;"></div>
 
-<script src="app.js?v=20261128"></script>
+<script src="app.js?v=20261223"></script>
 <script src="line-share.js"></script>
 </body>
 </html>
