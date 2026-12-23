@@ -90,10 +90,10 @@
     const useFc = small && fcReady();
 
     // แถว = ที่มาลูกค้า, คอลัมน์ = คาดจอง / จองยกมา / จองใหม่
-    const cards = (title, c, n, list) => `<h4>แหล่งที่มา${title}</h4><div class="db-scroll"><table class="db-table db-srct"><thead><tr><th>ที่มา</th><th>คาดจอง</th><th>จองยกมา</th><th>จองใหม่ <small>(ในเดือน)</small></th></tr></thead><tbody>` + SRC.map(([s, key], i) => {
+    const cards = (title, c, n, list) => `<h4>แหล่งที่มา${title}</h4><div class="db-scroll"><table class="db-table db-srct"><thead><tr><th rowspan="2">ที่มา</th><th rowspan="2" class="ey">คาดจอง</th><th colspan="2" class="bk">รวมยอดจอง</th></tr><tr><th class="bk">จองยกมา</th><th class="bk">จองใหม่ <small>(ในเดือน)</small></th></tr></thead><tbody>` + SRC.map(([s, key], i) => {
       const ebk = key && list ? list.reduce((a, x) => a + x[key], 0) : '—';
       const vals = [ebk, c.filter(r => srcOf(r) === s).length, n.filter(r => srcOf(r) === s).length];
-      return `<tr class="s${i}"><td>${s}</td>${vals.map(v => `<td class="${v && v !== '—' ? '' : 'z'}">${v}</td>`).join('')}</tr>`;
+      return `<tr class="s${i}"><td>${s}</td>${vals.map((v, j) => `<td class="${j ? 'bk' : 'ey'}${v && v !== '—' ? '' : ' z'}">${v}</td>`).join('')}</tr>`;
     }).join('') + '</tbody></table></div>';
 
     if (!small) return cards('', carry, nw, null);
