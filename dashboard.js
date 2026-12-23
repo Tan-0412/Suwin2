@@ -5,6 +5,8 @@
   let ym = formatDateInput(new Date()).slice(0, 7);
 
   let fc = null, fcError = '';
+  let sel = null;          // ตัวกรองที่คลิกเลือก {d, type: sc|team|model|src, v}
+  let pops = [], sels = []; // ข้อมูลของตัวเลข/จุดที่คลิกได้ สร้างใหม่ทุกครั้งที่วาด
   const SRC = [['เพจบริษัท','company'],['เพจส่วนตัว','own'],['Lead TIS',null],['อื่นๆ','other']];
   let fcLoading = null;
   // ใช้คำขอเดิมถ้ากำลังโหลดอยู่ หน้าจะได้ไม่ถูกวาดซ้ำระหว่างแคปภาพ
@@ -12,7 +14,8 @@
     fcLoading = fcLoading || fetchForecast().finally(() => { fcLoading = null; });
     return fcLoading;
   }
-  window.dashForecastReady = async () => { await loadForecast(); if (fcError) throw new Error('ดึงชีทคาดจองไม่ได้: ' + fcError); };
+  // ก่อนแคปรูปส่ง LINE ต้องล้างตัวกรอง ไม่ให้รูปติดสีจาง
+  window.dashForecastReady = async () => { sel = null; closePop(); await loadForecast(); render(); if (fcError) throw new Error('ดึงชีทคาดจองไม่ได้: ' + fcError); };
   async function fetchForecast() {
     try {
       const res = await callGS({ action: 'getForecast' });
@@ -31,6 +34,7 @@
     $('tab-reports').classList.toggle('active', isRep);
     $('tab-reports').textContent = (isRep ? $('tab-' + tab).textContent : '📊 รายงาน') + ' ▾';
     if (tab === 'dashboard') { render(); loadForecast(); }
+    else { sel = null; closePop(); $('dbInfo')?.remove(); }
   };
   const baseLoad = loadBookings;
   loadBookings = async function () {
@@ -43,10 +47,16 @@
     await baseAll();
     if ($('page-dashboard').classList.contains('active')) render();
   };
-  window.setDashMonth = v => { if (v) { ym = v; render(); } };
+  window.setDashMonth = v => { if (v) { ym = v; sel = null; closePop(); render(); } };
 
   const KEYS = [['ebk','คาดจอง'],['nw','จองใหม่','(จองในเดือน)'],['sum','รวมยอดจอง'],['ers','คาดปล่อย'],['rs','ปล่อยแล้ว','(ในเดือน)'],['cl','ถอนจอง']];
   const fcReady = () => !!fc && !!fc.pup[0] && 'other' in fc.pup[0] && fc.period.includes(thMonthYear(ym));
+
+  const modelOf = r => _salesModel1(r) || 'อื่นๆ';
+  const srcOf = r => SRC.slice(0, 3).some(x => x[0] === r['ที่มาลูกค้า']) ? r['ที่มาลูกค้า'] : 'อื่นๆ';
+  const isMux = r => String(_salesModel1(r) || r['รุ่นรถ'] || '').toUpperCase().includes('MU-X');
+  const carName = r => r['ชื่อรุ่นรถ'] || r['รายละเอียดรถ'] || r['รุ่นรถ'] || '';
+  const day = v => v ? fmtDate(v) : '';
 
   function statsFor(dept, sc) {
     const name = sc['ที่ปรึกษาการขาย'];
@@ -54,76 +64,175 @@
     const mine = allBookings.filter(r => r['ที่ปรึกษาการขาย'] === name && own(r));
     const inMonth = d => !!d && !!parseThDate(d) && dateMatchMonth(d, ym);
     const monthStart = new Date(ym + '-01T00:00:00').getTime();
-    const carry = mine.filter(r => { const t = parseThDate(r['วันที่จอง']); return t && t < monthStart && (isBK(r['สถานะ']) || isERS(r['สถานะ'])); });
-    const nw = mine.filter(r => inMonth(r['วันที่จอง']) && !isCL(r['สถานะ']) && !isEBK(r['สถานะ']) && !isPS(r['สถานะ']));
     // คาดจอง/คาดปล่อย จากชีท (มีเฉพาะรถเล็ก) ไม่มีข้อมูล = null
     const found = dept.suffix === 'Small' && fcReady()
       ? [...fc.pup, ...fc.mux].filter(x => _ssKey(x.name) === _ssKey(name)) : [];
-    const fromSheet = k => found.length ? found.reduce((a, x) => a + x[k], 0) : null;
     return {
-      name, team: sc['ทีม'] || '(ไม่ระบุ)', bkRows: [...carry, ...nw],
-      ebk: fromSheet('ebk'),
-      nw: nw.length,
-      carry: carry.length,
-      sum: carry.length + nw.length,
-      ers: fromSheet('ers'),
-      rs: mine.filter(r => inMonth(r['วันที่ปล่อย'])).length,
-      cl: mine.filter(r => isCL(r['สถานะ']) && inMonth(r['วันที่ยกเลิกจอง'])).length,
+      name, team: sc['ทีม'] || '(ไม่ระบุ)', found,
+      carry: mine.filter(r => { const t = parseThDate(r['วันที่จอง']); return t && t < monthStart && (isBK(r['สถานะ']) || isERS(r['สถานะ'])); }),
+      nw: mine.filter(r => inMonth(r['วันที่จอง']) && !isCL(r['สถานะ']) && !isEBK(r['สถานะ']) && !isPS(r['สถานะ'])),
+      rs: mine.filter(r => inMonth(r['วันที่ปล่อย'])),
+      cl: mine.filter(r => isCL(r['สถานะ']) && inMonth(r['วันที่ยกเลิกจอง'])),
     };
   }
-  const total = list => Object.fromEntries([...KEYS, ['carry']].map(([k]) =>
-    [k, list.length && list.every(p => p[k] === null) ? null : list.reduce((a, p) => a + (p[k] || 0), 0)]));
-  const cells = v => KEYS.map(([k]) => `<td class="${k}${v[k] ? '' : ' z'}">${v[k] ?? '—'}</td>`).join('');
 
-  // การ์ดแหล่งที่มา: คาดจองจากชีท (เฉพาะรถเล็ก), ยกมา/จองใหม่จากเว็บ
-  function sourceHtml(dept, people) {
-    const small = dept.suffix === 'Small';
-    const monthStart = new Date(ym + '-01T00:00:00').getTime();
-    const inMonth = d => !!d && !!parseThDate(d) && dateMatchMonth(d, ym);
-    const names = new Set(people.map(p => p.name));
-    const own = r => { const m = _salesModel1(r); return !m || !_salesOtherDept(dept, m); };
-    const mine = allBookings.filter(r => names.has(r['ที่ปรึกษาการขาย']) && own(r));
-    const carry = mine.filter(r => { const t = parseThDate(r['วันที่จอง']); return t && t < monthStart && (isBK(r['สถานะ']) || isERS(r['สถานะ'])); });
-    const nw = mine.filter(r => inMonth(r['วันที่จอง']) && !isCL(r['สถานะ']) && !isEBK(r['สถานะ']) && !isPS(r['สถานะ']));
-    const srcOf = r => SRC.slice(0, 3).some(x => x[0] === r['ที่มาลูกค้า']) ? r['ที่มาลูกค้า'] : 'อื่นๆ';
-    const isMux = r => String(_salesModel1(r) || r['รุ่นรถ'] || '').toUpperCase().includes('MU-X');
-    const useFc = small && fcReady();
+  // ตัวกรองรุ่น/แหล่งที่มา กรองรายคัน ส่วน SC/ทีม กรองรายคน
+  const recOk = (f, r) => !f || (f.type === 'model' ? modelOf(r) === f.v : f.type === 'src' ? srcOf(r) === f.v : true);
+  const personOk = (f, p) => !f || (f.type === 'sc' ? p.name === f.v : f.type === 'team' ? p.team === f.v : true);
 
-    // แถว = ที่มาลูกค้า, คอลัมน์ = คาดจอง / จองยกมา / จองใหม่
-    const cards = (title, c, n, list) => `<h4>แหล่งที่มา${title}</h4><div class="db-scroll"><table class="db-table db-srct"><thead><tr><th rowspan="2">ที่มา</th><th rowspan="2" class="ey">คาดจอง</th><th colspan="2" class="bk">รวมยอดจอง</th></tr><tr><th class="bk">จองยกมา</th><th class="bk">จองใหม่ <small>(ในเดือน)</small></th></tr></thead><tbody>` + SRC.map(([s, key], i) => {
-      const ebk = key && list ? list.reduce((a, x) => a + x[key], 0) : '—';
-      const vals = [ebk, c.filter(r => srcOf(r) === s).length, n.filter(r => srcOf(r) === s).length];
-      return `<tr class="s${i}"><td>${s}</td>${vals.map((v, j) => `<td class="${j ? 'bk' : 'ey'}${v && v !== '—' ? '' : ' z'}">${v}</td>`).join('')}</tr>`;
+  function values(p, f) {
+    const pick = k => p[k].filter(r => recOk(f, r));
+    const v = { list: { carry: pick('carry'), nw: pick('nw'), rs: pick('rs'), cl: pick('cl') } };
+    v.list.sum = [...v.list.carry, ...v.list.nw];
+    ['carry', 'nw', 'sum', 'rs', 'cl'].forEach(k => v[k] = v.list[k].length);
+    const sheet = k => p.found.length ? p.found.reduce((a, x) => a + x[k], 0) : null;
+    const key = f && f.type === 'src' ? (SRC.find(x => x[0] === f.v) || [])[1] : null;
+    v.ebk = !f || f.type === 'sc' || f.type === 'team' ? sheet('ebk') : key ? sheet(key) : null;
+    v.ers = f && (f.type === 'model' || f.type === 'src') ? null : sheet('ers');
+    return v;
+  }
+  function total(list) {
+    const t = Object.fromEntries([...KEYS, ['carry']].map(([k]) =>
+      [k, list.length && list.every(p => p[k] === null) ? null : list.reduce((a, p) => a + (p[k] || 0), 0)]));
+    t.list = Object.fromEntries(['carry', 'nw', 'sum', 'rs', 'cl'].map(k => [k, list.flatMap(p => p.list[k])]));
+    return t;
+  }
+
+  // ตัวเลขที่มีรายการรายคัน = คลิกดู popup ได้
+  function num(n, k, list, title) {
+    if (!n || !list) return n ?? '—';
+    pops.push({ k, list, title });
+    return `<a class="db-num" data-pop="${pops.length - 1}">${n}</a>`;
+  }
+  function pickable(d, type, v) {
+    sels.push({ d, type, v });
+    return `data-sel="${sels.length - 1}"`;
+  }
+  const cells = (v, who) => KEYS.map(([k, l]) =>
+    `<td class="${k}${v[k] ? '' : ' z'}">${num(v[k], k, v.list[k], `${l} · ${who}`)}</td>`).join('');
+
+  function sourceHtml(dept, people, f) {
+    const d = dept.suffix, small = d === 'Small', useFc = small && fcReady();
+    const chosen = people.filter(p => personOk(f, p));
+    const rf = f && f.type === 'model' ? f : null;
+    const all = k => chosen.flatMap(p => p[k]).filter(r => recOk(rf, r));
+    const carry = all('carry'), nw = all('nw');
+    const byPerson = f && (f.type === 'sc' || f.type === 'team');
+    const cards = (title, c, n, sheet) => `<h4>แหล่งที่มา${title}</h4><div class="db-scroll"><table class="db-table db-srct"><thead><tr><th rowspan="2">ที่มา</th><th rowspan="2" class="ey">คาดจอง</th><th colspan="2" class="bk">รวมยอดจอง</th></tr><tr><th class="bk">จองยกมา</th><th class="bk">จองใหม่ <small>(ในเดือน)</small></th></tr></thead><tbody>` + SRC.map(([s, key], i) => {
+      const ebk = key && sheet ? sheet.reduce((a, x) => a + x[key], 0) : '—';
+      const cl = c.filter(r => srcOf(r) === s), nl = n.filter(r => srcOf(r) === s);
+      const dim = f && f.type === 'src' && f.v !== s ? ' db-dim' : '';
+      const td = (cls, val, html) => `<td class="${cls}${val && val !== '—' ? '' : ' z'}">${html}</td>`;
+      return `<tr class="s${i}${dim}"><td class="db-pick" ${pickable(d, 'src', s)}>${s}</td>`
+        + td('ey', ebk, ebk)
+        + td('bk', cl.length, num(cl.length, 'carry', cl, `จองยกมา${title} · ${s}`))
+        + td('bk', nl.length, num(nl.length, 'nw', nl, `จองใหม่${title} · ${s}`)) + '</tr>';
     }).join('') + '</tbody></table></div>';
 
     if (!small) return cards('', carry, nw, null);
+    // คาดจองจากชีท: เลือก SC/ทีม = เฉพาะคนนั้น, เลือกรุ่น = ชีทไม่ได้แยกรุ่น จึงไม่แสดง
+    const sheet = k => !useFc || rf ? null : byPerson ? fc[k].filter(x => chosen.some(p => _ssKey(p.name) === _ssKey(x.name))) : fc[k];
     const note = useFc ? `คาดจอง: ${escHtml(fc.period.replace('ช่วงระหว่างวันที่', '').trim())}`
       : fcError ? `ดึงชีทไม่ได้: ${escHtml(fcError)}` : 'คาดจอง: รอข้อมูลของเดือนนี้';
-    return cards(' P-UP', carry.filter(r => !isMux(r)), nw.filter(r => !isMux(r)), useFc ? fc.pup : null) +
-      cards(' MU-X', carry.filter(isMux), nw.filter(isMux), useFc ? fc.mux : null) +
+    return cards(' P-UP', carry.filter(r => !isMux(r)), nw.filter(r => !isMux(r)), sheet('pup')) +
+      cards(' MU-X', carry.filter(isMux), nw.filter(isMux), sheet('mux')) +
       `<p class="db-note">${note}</p>`;
   }
 
   function deptHtml(dept, people) {
-    const t = total(people);
+    const d = dept.suffix;
+    const f = sel && sel.d === d ? sel : null;
+    const byPerson = f && (f.type === 'sc' || f.type === 'team');
+    // ตาราง: เลือก SC/ทีม คนอื่นคงตัวเลขไว้แต่จาง, เลือกรุ่น/ที่มา ทุกคนเหลือเฉพาะคันที่ตรง
+    const rowF = byPerson ? null : f;
+    const vals = new Map(people.map(p => [p, values(p, rowF)]));
+    const chosen = people.filter(p => personOk(f, p));
+    const t = total(chosen.map(p => byPerson ? values(p, f) : vals.get(p)));
     const teams = {};
     people.forEach(p => (teams[p.team] = teams[p.team] || []).push(p));
-    const rows = Object.entries(teams).map(([team, m]) =>
-      `<tbody><tr class="tm"><td>${escHtml(teamLabel(dept.name, team))}</td>${cells(total(m))}</tr>` +
-      m.map(p => `<tr><td>${escHtml(p.name)}</td>${cells(p)}</tr>`).join('') + '</tbody>').join('');
-    const models = {};
-    people.forEach(p => p.bkRows.forEach(r => { const m = _salesModel1(r) || 'อื่นๆ'; models[m] = (models[m] || 0) + 1; }));
-    const max = Math.max(1, ...Object.values(models));
-    const bars = Object.entries(models).sort((a, b) => b[1] - a[1]).map(([m, n]) =>
-      `<div class="db-bar"><span>${escHtml(m)}</span><i><b style="width:${n / max * 100}%"></b></i><em>${n}</em></div>`).join('');
-    return `<section class="card db-dept ${dept.suffix}"><h3>${dept.name}</h3>
-      <div class="db-kpis">${KEYS.map(([k, l, small]) => `<div class="${k}"><strong>${t[k] ?? '—'}</strong><span>${l}${small ? ` <small>${small}</small>` : ''}</span>${k === 'sum' ? `<small class="db-sub">(ยกมา <b>${t.carry}</b> + จองใหม่ <b>${t.nw}</b>)</small>` : ''}</div>`).join('')}</div>
+    const dimIf = x => x ? ' db-dim' : '';
+    const empty = v => rowF && !v.sum && !v.rs && !v.cl;
+    const rows = Object.entries(teams).map(([team, m]) => {
+      const tv = total(m.map(p => vals.get(p))), label = teamLabel(dept.name, team);
+      const teamDim = byPerson ? !(f.type === 'team' && f.v === team) : empty(tv);
+      return `<tbody><tr class="tm${dimIf(teamDim)}"><td class="db-pick" ${pickable(d, 'team', team)}>${escHtml(label)}</td>${cells(tv, label)}</tr>` +
+        m.map(p => `<tr class="${dimIf(byPerson ? !personOk(f, p) : empty(vals.get(p))).trim()}"><td class="db-pick" ${pickable(d, 'sc', p.name)}>${escHtml(p.name)}</td>${cells(vals.get(p), p.name)}</tr>`).join('') + '</tbody>';
+    }).join('');
+
+    const count = list => list.reduce((o, r) => { const m = modelOf(r); o[m] = (o[m] || 0) + 1; return o; }, {});
+    const full = count(people.flatMap(p => [...p.carry, ...p.nw]));
+    const shown = count(chosen.flatMap(p => [...p.carry, ...p.nw]).filter(r => f && f.type === 'src' ? recOk(f, r) : true));
+    const max = Math.max(1, ...Object.values(full));
+    const bars = Object.entries(full).sort((a, b) => b[1] - a[1]).map(([m]) => {
+      const n = shown[m] || 0;
+      const dim = !n || (f && f.type === 'model' && f.v !== m);
+      return `<div class="db-bar db-pick${dimIf(dim)}" ${pickable(d, 'model', m)}><span>${escHtml(m)}</span><i><b style="width:${n / max * 100}%"></b></i><em>${n}</em></div>`;
+    }).join('');
+
+    const kpi = (k, val) => num(val, k, t.list[k], `${(KEYS.find(x => x[0] === k) || [k, 'จองยกมา'])[1]} · ${dept.name}`);
+    return `<section class="card db-dept ${d}${sel && sel.d !== d ? ' db-dim' : ''}"><h3>${dept.name}</h3>
+      <div class="db-kpis">${KEYS.map(([k, l, small]) => `<div class="${k}"><strong>${kpi(k, t[k])}</strong><span>${l}${small ? ` <small>${small}</small>` : ''}</span>${k === 'sum' ? `<small class="db-sub">(ยกมา <b>${kpi('carry', t.carry)}</b> + จองใหม่ <b>${kpi('nw', t.nw)}</b>)</small>` : ''}</div>`).join('')}</div>
       <div class="db-scroll"><table class="db-table"><thead><tr><th>ทีม / SC</th>${KEYS.map(k => `<th>${k[1]}</th>`).join('')}</tr></thead>${rows || ''}</table></div>
-      <h4>ยอดจองทั้งหมด (แยกตามรุ่น)</h4>${bars || '<div class="empty">ไม่มีข้อมูล</div>'}${sourceHtml(dept, people)}</section>`;
+      <h4>ยอดจองทั้งหมด (แยกตามรุ่น)</h4>${bars || '<div class="empty">ไม่มีข้อมูล</div>'}${sourceHtml(dept, people, f)}</section>`;
   }
+
+  const table = (heads, rows) => `<div class="db-scroll"><table class="db-list"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${escHtml(c || '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const newest = (list, key) => [...list].sort((a, b) => (parseThDate(b[key]) || 0) - (parseThDate(a[key]) || 0));
+
+  function closePop() { $('dbPop')?.remove(); }
+  function openPop({ k, list, title }) {
+    closePop();
+    const html = k === 'rs'
+      ? table(['วันที่ปล่อย','ลูกค้า','รุ่นรถ','เลขเครื่อง','ไฟแนนซ์','วันที่จอง','SC'], newest(list, 'วันที่ปล่อย').map(r =>
+          [day(r['วันที่ปล่อย']), r['ชื่อลูกค้า'], carName(r), r['เลขเครื่อง'], r['ไฟแนนซ์'], day(r['วันที่จอง']), r['ที่ปรึกษาการขาย']]))
+      : table(['วันที่จอง','ลูกค้า','ชื่อรุ่นรถ','แหล่งที่มา','ไฟแนนซ์','SC'], newest(list, 'วันที่จอง').map(r =>
+          [day(r['วันที่จอง']), r['ชื่อลูกค้า'], carName(r), r['ที่มาลูกค้า'], r['ไฟแนนซ์'], r['ที่ปรึกษาการขาย']]));
+    const el = document.createElement('div');
+    el.id = 'dbPop';
+    el.innerHTML = `<div class="db-modal"><header><b>${escHtml(title)} (${list.length} คัน)</b><button type="button" aria-label="ปิด">✕</button></header>${html}</div>`;
+    el.onclick = e => { if (e.target === el || e.target.closest('button')) closePop(); };
+    document.body.appendChild(el);
+  }
+
+  // กล่องคำอธิบายของสิ่งที่เลือก
+  function renderInfo(groups) {
+    $('dbInfo')?.remove();
+    if (!sel || !$('page-dashboard').classList.contains('active')) return;
+    const g = groups.find(x => x[0].suffix === sel.d);
+    if (!g) return;
+    const [dept, people] = g;
+    const teamOf = Object.fromEntries(people.map(p => [p.name, p.team]));
+    const chosen = people.filter(p => personOk(sel, p));
+    const list = newest(chosen.flatMap(p => [...p.carry, ...p.nw]).filter(r => recOk(sel, r)), 'วันที่จอง');
+    const released = chosen.flatMap(p => p.rs).filter(r => recOk(sel, r)).length;
+    const title = sel.type === 'sc' ? `SC: ${sel.v} · ${teamLabel(dept.name, teamOf[sel.v])}`
+      : sel.type === 'team' ? teamLabel(dept.name, sel.v)
+      : `${sel.type === 'model' ? 'รุ่น' : 'ที่มา'}: ${sel.v} · ${dept.name}`;
+    const el = document.createElement('div');
+    el.id = 'dbInfo';
+    el.innerHTML = `<header><div><b>${escHtml(title)}</b><br>รวมยอดจอง ${list.length} คัน · ปล่อยในเดือน ${released} คัน</div><button type="button" aria-label="ยกเลิกการเลือก">✕</button></header>` +
+      table(['วันที่จอง','ชื่อรุ่นรถ','SC / ทีม'], list.map(r => [day(r['วันที่จอง']), carName(r), `${r['ที่ปรึกษาการขาย']} / ${teamOf[r['ที่ปรึกษาการขาย']]}`]));
+    el.querySelector('button').onclick = () => { sel = null; render(); };
+    document.body.appendChild(el);
+  }
+
+  $('dbBody').addEventListener('click', e => {
+    const p = e.target.closest('[data-pop]');
+    if (p) return openPop(pops[p.dataset.pop]);
+    const s = e.target.closest('[data-sel]');
+    if (!s) return;
+    const next = sels[s.dataset.sel];
+    sel = sel && sel.d === next.d && sel.type === next.type && sel.v === next.v ? null : next;
+    render();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if ($('dbPop')) closePop(); else if (sel) { sel = null; render(); }
+  });
 
   function render() {
     const body = $('dbBody');
+    pops = []; sels = [];
     $('dbMonth').value = ym;
     $('dbPeriod').textContent = `ประจำเดือน ${thMonthYear(ym)}`;
     $('dbAsOf').textContent = `ข้อมูล ณ วันที่ ${thDateFull(new Date())}`;
@@ -131,8 +240,7 @@
     const groups = SALES_DEPTS.map(d => [d, meta.sc.filter(s => (s['ฝ่าย'] || '').includes(d.key))
       .sort((a, b) => (a['ทีม'] || '').localeCompare(b['ทีม'] || '', 'th') || parseInt(a['ลำดับ'] || 99) - parseInt(b['ลำดับ'] || 99))
       .map(s => statsFor(d, s))]);
-    const all = total(groups.flatMap(g => g[1]));
-    const [y, m] = ym.split('-').map(Number);
+    const all = { rs: groups.flatMap(g => g[1]).reduce((a, p) => a + p.rs.length, 0) };
     const label = thMonth(ym);
     const tg = allTargets.find(x => x['เดือน'] === label);
     const goal = tg ? parseInt(tg['เป้าการจำหน่าย']) || 0 : 0;
@@ -140,6 +248,7 @@
     body.innerHTML = `<div class="card db-goal"><div><span>ปล่อยแล้วรวมสองฝ่าย</span><strong>${all.rs}${goal ? ' / ' + goal : ''} คัน</strong></div>
       ${goal ? `<i><b style="width:${Math.min(pct, 100)}%"></b></i><div><span>${pct}% ของเป้า</span><strong>${all.rs >= goal ? 'ถึงเป้าแล้ว' : 'ขาดอีก ' + (goal - all.rs) + ' คัน'}</strong></div>` : '<span>ยังไม่ได้ตั้งเป้าของเดือนนี้</span>'}</div>
       <div class="db-grid">${groups.map(g => deptHtml(...g)).join('')}</div>
-      <p class="db-note">รวมยอดจอง = ยกมา + จองใหม่ · คาดจองและคาดปล่อยมาจากชีทที่แชร์</p>`;
+      <p class="db-note">รวมยอดจอง = ยกมา + จองใหม่ · คาดจองและคาดปล่อยมาจากชีทที่แชร์ · คลิกตัวเลขเพื่อดูรายชื่อ คลิกชื่อ SC ทีม รุ่น หรือที่มาเพื่อกรอง</p>`;
+    renderInfo(groups);
   }
 })();

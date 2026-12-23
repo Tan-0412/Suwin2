@@ -306,6 +306,22 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 .db-bar{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
 .db-bar span{width:80px;}.db-bar em{width:32px;text-align:right;font-style:normal;font-weight:700;}
 .db-note{font-size:12px;color:var(--gray);margin-top:10px;}
+.db-num{cursor:pointer;text-decoration:underline dotted;text-underline-offset:4px;}
+.db-pick{cursor:pointer;}.db-pick:hover{filter:brightness(.95);}
+#dbBody tr,#dbBody .db-bar,#dbBody .db-dept{transition:opacity .15s;}
+#dbBody tr.db-dim,#dbBody .db-bar.db-dim,#dbBody .db-dept.db-dim{opacity:.28;filter:grayscale(1);}
+#dbPop{position:fixed;inset:0;z-index:8000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:12px;}
+.db-modal{background:#fff;border-radius:12px;width:min(1000px,100%);max-height:85vh;display:flex;flex-direction:column;overflow:hidden;}
+#dbInfo{position:fixed;right:12px;bottom:12px;z-index:650;width:min(520px,calc(100% - 24px));max-height:40vh;display:flex;flex-direction:column;background:#fff;border:1px solid #cfd8e6;border-radius:12px;box-shadow:0 8px 28px rgba(15,23,42,.22);overflow:hidden;}
+.db-modal header,#dbInfo header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:10px 14px;background:#1c3766;color:#fff;}
+.db-modal header button,#dbInfo header button{background:none;border:0;color:#fff;font-size:18px;cursor:pointer;}
+.db-modal .db-scroll,#dbInfo .db-scroll{overflow:auto;}
+.db-list{width:100%;border-collapse:collapse;font-size:13px;}
+.db-list th{background:#e8eefc;color:#1c3766;text-align:left;padding:6px 8px;white-space:nowrap;}
+.db-list td{text-align:left;padding:6px 8px;border-bottom:1px solid #e5e9f2;white-space:nowrap;}
+body:has(#dbInfo) #page-dashboard{padding-bottom:42vh;}
+#dbInfo .db-list th,#dbInfo .db-list td{white-space:normal;}
+.db-dept:has(>.db-cap) .db-num{text-decoration:none;}
 @media print{.rep-menu{display:none!important;}}
 </style>
 </head>
@@ -890,7 +906,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 <div id="mModelCodeDropdown" style="display:none;position:fixed;background:#fff;border:1.5px solid var(--primary3);border-radius:9px;max-height:260px;overflow-y:auto;z-index:9000;box-shadow:0 8px 32px rgba(26,58,107,0.18);font-family:'Sarabun',sans-serif;"></div>
 
 <script src="app.js?v=20261223n"></script>
-<script src="dashboard.js?v=10"></script>
-<script src="line-share.js?v=20261223e"></script>
+<script src="dashboard.js?v=11"></script>
+<script src="line-share.js?v=20261223f"></script>
 </body>
 </html>

@@ -468,6 +468,7 @@
     let bar = null, undoFill = null;
     if (stamp && stamp.month) {   // หัวรายงาน: ชื่อซ้าย เดือนขวา เส้นใต้เส้นเดียว (ใส่ชั่วคราวระหว่างแคป)
       bar = document.createElement('div');
+      bar.className = 'db-cap';
       bar.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:6px 0 14px;margin-bottom:14px;border-bottom:3px solid #1c3766;background:#fff;line-height:1.4;';
       bar.innerHTML = `<div><div style="font-size:14px;font-weight:600;color:#5b6577;">สาขาสุวินทวงศ์</div><div style="font-size:30px;font-weight:800;color:#1c3766;">รายงานสรุปการขาย</div></div>
         <div style="text-align:right;"><div style="font-size:18px;font-weight:700;color:#1c3766;">${esc(stamp.month)}</div><div style="font-size:14px;color:#5b6577;">ข้อมูล ${esc(stamp.asOf)}</div></div>`;
