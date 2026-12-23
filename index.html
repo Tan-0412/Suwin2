@@ -261,6 +261,11 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 .sum-table.sales-table .row-team td{font-size:28px;font-weight:800;}
 .sum-table.sales-table .row-grand td{font-size:25px;}
 .sum-table.sales-table .td-zero{color:#9aa4b5;font-weight:500;}
+#page-salesum{max-width:1048px;}
+#page-salesum .sum-table th{background:#1a3a6b;color:#fff;}
+#page-salesum .ss-team td{background:#e8eefc;font-weight:800;}
+.ss-dates,.ss-note{padding:8px 12px;font-size:17px;font-weight:700;line-height:1.7;}
+.ss-warn{padding:8px 12px;background:#fff4d6;color:#8a4b00;font-weight:700;}
 .rep-menu{display:none;background:#0d2347;padding:8px 12px;gap:8px;flex-wrap:wrap;}
 .rep-menu.open{display:flex;}
 .rep-menu .tab{border:1px solid rgba(255,255,255,.2);border-radius:8px;color:#fff;}
@@ -328,6 +333,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
   <div class="tab" onclick="switchTab('custlist')" id="tab-custlist">📋 รายชื่อลูกค้าจอง-ปล่อย</div>
   <div class="tab" onclick="switchTab('summary')" id="tab-summary">📋 รายงานสรุปรวมยอดจอง-ปล่อย</div>
   <div class="tab" onclick="switchTab('sales')" id="tab-sales">📈 รายงานการขาย</div>
+  <div class="tab" onclick="switchTab('salesum')" id="tab-salesum">📈 สรุปรายงานการขาย</div>
 </div>
 
 <div class="page" id="page-dashboard">
@@ -571,6 +577,15 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
       <div id="salesDateBig" style="flex-shrink:0;"></div>
     </div>
     <div class="tbl-wrap" id="salesBodyBig"><div class="empty">กดแท็บนี้เพื่อโหลดรายงาน</div></div>
+  </div>
+</div>
+
+<!-- PAGE: SALES SUMMARY -->
+<div class="page" id="page-salesum">
+  <div class="card">
+    <div class="card-hdr"><h2 id="ssTitle">สรุปรายงานการขาย</h2>
+      <button class="btn btn-accent btn-sm" onclick="runSaleSum()">🔄 โหลดใหม่</button></div>
+    <div class="tbl-wrap" id="ssBody"></div>
   </div>
 </div>
 
@@ -863,8 +878,8 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 
 <div id="mModelCodeDropdown" style="display:none;position:fixed;background:#fff;border:1.5px solid var(--primary3);border-radius:9px;max-height:260px;overflow-y:auto;z-index:9000;box-shadow:0 8px 32px rgba(26,58,107,0.18);font-family:'Sarabun',sans-serif;"></div>
 
-<script src="app.js?v=20261223i"></script>
-<script src="dashboard.js?v=1"></script>
+<script src="app.js?v=20261223j"></script>
+<script src="dashboard.js?v=2"></script>
 <script src="line-share.js?v=20261223"></script>
 </body>
 </html>

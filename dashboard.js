@@ -1,6 +1,6 @@
 // แดชบอร์ดการขาย + เมนูรวมแท็บรายงาน (ต้องโหลดหลัง app.js)
 (function () {
-  const REPORTS = ['report1','report2','report3','release','custlist','summary','sales'];
+  const REPORTS = ['report1','report2','report3','release','custlist','summary','sales','salesum'];
   const $ = id => document.getElementById(id);
   let ym = formatDateInput(new Date()).slice(0, 7);
 

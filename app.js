@@ -90,6 +90,7 @@ function switchTab(tab) {
   if (tab === 'custlist' && scriptUrl) runCustListReport();
   if (tab === 'summary' && scriptUrl) runSummaryReport();
   if (tab === 'sales' && scriptUrl) runSalesReport();
+  if (tab === 'salesum' && scriptUrl) runSaleSum();
   if (tab === 'release') initReleaseReportPage();
   if (tab === 'addmodel') initModelForm();
 }
@@ -2533,3 +2534,96 @@ if ('serviceWorker' in navigator) {
 }
 
 init();
+// ════════════════════════════════════════
+//  สรุปรายงานการขาย (รถเล็ก) — เดือนปัจจุบัน
+// ════════════════════════════════════════
+// ชื่อต้นที่สะกดไม่ตรงกัน: 'ในชีท': 'ในเว็บ'
+const SS_ALIAS = { 'พงษ์สุวัฒน์': 'พงศ์สุพัฒน์' };
+
+function _ssKey(name) {
+  const first = String(name || '').replace(/^\s*คุณ/, '').split(/[(\/]/)[0].trim().split(/\s+/)[0].replace(/ฏ/g, 'ฎ');
+  return SS_ALIAS[first] || first;
+}
+
+async function runSaleSum() {
+  const body = document.getElementById('ssBody');
+  body.innerHTML = '<div class="loader"><div class="loader-spin"></div><br>กำลังโหลด...</div>';
+  try {
+    let fcError = '';
+    const [bk, fc] = await Promise.all([
+      callGS({ action: 'getBookings' }),
+      callGS({ action: 'getForecast' }).catch(e => ({ status: 'error', message: e.message })),
+    ]);
+    if (!bk.data) throw new Error(bk.message || 'โหลดข้อมูลการจองไม่ได้');
+    if (!fc.data) fcError = fc.message || 'Apps Script ยังไม่ได้ Deploy เวอร์ชันใหม่';
+    renderSaleSum(bk.data, fc.data, fcError);
+  } catch (e) {
+    body.innerHTML = `<div class="empty">❌ ${escHtml(e.message)}</div>`;
+  }
+}
+
+function renderSaleSum(allRows, fc, fcError) {
+  const now = new Date();
+  const ym = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const dept = SALES_DEPTS[0];
+  const scList = meta.sc.filter(s => (s['ฝ่าย'] || '').includes(dept.key))
+    .sort((a, b) => (a['ทีม'] || '').localeCompare(b['ทีม'] || '', 'th') || parseInt(a['ลำดับ'] || 99) - parseInt(b['ลำดับ'] || 99));
+  const own = r => { const m = _salesModel1(r); return !m || !_salesOtherDept(dept, m); };
+  const inMonth = d => !!d && !!parseThDate(d) && dateMatchMonth(d, ym);
+
+  // ใช้ตัวเลขจากชีทเฉพาะเมื่อช่วงวันที่ในหัวชีทเป็นเดือนปัจจุบัน
+  const useFc = !!fc && fc.period.includes(thMonthYear(ym));
+  const warn = [];
+  if (fcError) warn.push('ดึงชีทคาดจองไม่ได้: ' + fcError);
+  else if (!useFc) warn.push('ชีทคาดจองยังไม่ใช่ข้อมูลเดือนนี้');
+  const fcMap = {};
+  if (useFc) {
+    const known = new Set(scList.map(s => _ssKey(s['ที่ปรึกษาการขาย'])));
+    ['pup', 'mux'].forEach(g => fc[g].forEach(x => {
+      const k = _ssKey(x.name);
+      if (!known.has(k)) { warn.push('ชื่อในชีทไม่ตรงกับเว็บ: ' + x.name); return; }
+      const t = fcMap[k] = fcMap[k] || { ebk: 0, ers: 0 };
+      t.ebk += x.ebk; t.ers += x.ers;
+    }));
+  }
+
+  const sources = {};
+  const people = scList.map(s => {
+    const name = s['ที่ปรึกษาการขาย'];
+    const mine = allRows.filter(r => r['ที่ปรึกษาการขาย'] === name && own(r));
+    const nw = mine.filter(r => inMonth(r['วันที่จอง']) && !isCL(r['สถานะ']) && !isEBK(r['สถานะ']) && !isPS(r['สถานะ']));
+    nw.forEach(r => { const k = r['ที่มาลูกค้า'] || 'ไม่ระบุ'; sources[k] = (sources[k] || 0) + 1; });
+    const f = fcMap[_ssKey(name)];
+    if (useFc && !f) warn.push('ไม่พบชื่อในชีท: ' + name);
+    return { name, team: s['ทีม'] || '(ไม่ระบุ)', v: [
+      mine.filter(r => { const t = parseThDate(r['วันที่จอง']); return t && t < monthStart && (isBK(r['สถานะ']) || isERS(r['สถานะ'])); }).length,
+      nw.length,
+      f ? f.ebk : null,
+      nw.filter(r => inMonth(r['วันที่ปล่อย'])).length,
+      f ? f.ers : null,
+      mine.filter(r => inMonth(r['วันที่ปล่อย'])).length,
+    ] };
+  });
+
+  const sum = list => [0, 1, 2, 3, 4, 5].map(i => (i === 2 || i === 4) && !useFc ? null : list.reduce((a, p) => a + (p.v[i] || 0), 0));
+  const cells = v => v.map(n => n === null ? '<td class="td-num td-zero">—</td>' : `<td class="td-num${n ? '' : ' td-zero'}">${n}</td>`).join('');
+  const teams = {};
+  people.forEach(p => (teams[p.team] = teams[p.team] || []).push(p));
+  const rows = Object.entries(teams).map(([team, m]) =>
+    m.map(p => `<tr><td class="name-cell">${escHtml(p.name)}</td>${cells(p.v)}</tr>`).join('') +
+    `<tr class="ss-team"><td class="name-cell">รวม ทีม ${escHtml(team)}</td>${cells(sum(m))}</tr>`).join('');
+
+  const total = g => fc[g].reduce((a, x) => a + x.ebk, 0);
+  const ebkLine = useFc ? `P-UP <b>${total('pup')}</b> · MU-X <b>${total('mux')}</b>` : 'รอข้อมูล';
+  const srcLine = Object.entries(sources).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${escHtml(k)} <b>${n}</b>`).join(' · ') || 'ยังไม่มีจองใหม่';
+
+  document.getElementById('ssTitle').textContent = `สรุปรายงานการขาย ฝ่ายขายรถเล็ก ประจำเดือน ${thMonthYear(ym)}`;
+  document.getElementById('ssBody').innerHTML =
+    `<div class="ss-dates">ข้อมูลเว็บ ณ วันที่ ${thDateFull(now)}<br>ข้อมูลคาดการณ์: ${useFc ? escHtml(fc.period.replace('ช่วงระหว่างวันที่', '').trim()) : 'รอข้อมูล'}</div>` +
+    (warn.length ? `<div class="ss-warn">⚠️ ${warn.map(escHtml).join('<br>⚠️ ')}</div>` : '') +
+    `<table class="sum-table sales-table"><colgroup><col style="width:28%">${'<col style="width:12%">'.repeat(6)}</colgroup>` +
+    `<thead><tr><th>SC</th><th>ยกมา</th><th>จองใหม่</th><th>คาดจอง</th><th>จองแล้วปล่อยในเดือน</th><th>คาดปล่อย</th><th>ปล่อยในเดือน</th></tr></thead>` +
+    `<tbody>${rows}<tr class="ss-team"><td class="name-cell">รวมทั้งหมด</td>${cells(sum(people))}</tr></tbody></table>` +
+    `<div class="ss-note"><div>คาดจองแยกรุ่น: ${ebkLine}</div><div>ที่มาของจองใหม่: ${srcLine}</div></div>`;
+}
