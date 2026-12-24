@@ -2364,7 +2364,7 @@ function printSalesReport(key = 'sales') {
     .sum-table .name-cell{text-align:left;font-weight:600;}
     .sum-table .td-total{background:#d6eaf8!important;font-weight:700;}
     .sum-table .rs-total-col{background:#a9dfbf!important;font-weight:700;}
-    .sum-table thead th.nb-total-col,.sum-table tbody tr:not(.row-team-total) td.nb-total-col{background:#ffe04d!important;}
+    .sum-table thead th.nb-total-col,.sum-table tbody tr:not(.row-team-total) td.nb-total-col{background:#fad7a0!important;}
     .sum-table tbody td.td-carry,.sum-table tbody td.td-bk,.sum-table tbody td.td-total{color:#e60000;}
     .sum-table .td-zero,.sum-table tbody td.td-num.td-zero{color:#999;}
     .sum-table td.name-cell{white-space:nowrap;}
