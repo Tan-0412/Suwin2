@@ -305,6 +305,9 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 .db-srct th.bk{background:#0f6e56;color:#fff;}.db-srct td.bk{background:#e1f5ee;}
 .db-bar{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
 .db-bar span{width:80px;}.db-bar em{width:32px;text-align:right;font-style:normal;font-weight:700;}
+.db-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 24px;}
+.db-charts .db-bar span{width:66px;flex:none;font-size:13px;}.db-charts .db-bar i{min-width:40px;}.db-charts .db-bar em{width:24px;}
+.db-charts .db-bk b{background:#ea6c0a;}.db-charts .db-rel b{background:#16a34a;}
 .db-note{font-size:12px;color:var(--gray);margin-top:10px;}
 #dbTip{position:fixed;z-index:7000;pointer-events:none;width:min(440px,calc(100vw - 16px));background:#fff;border:1px solid #cfd8e6;border-radius:10px;box-shadow:0 8px 28px rgba(15,23,42,.25);overflow:hidden;font-size:13px;}
 #dbTip header{background:#1c3766;color:#fff;padding:8px 12px;}
@@ -915,7 +918,7 @@ pre.code{background:#0f1d35;color:#7fc5c0;padding:14px;border-radius:10px;font-s
 <div id="mModelCodeDropdown" style="display:none;position:fixed;background:#fff;border:1.5px solid var(--primary3);border-radius:9px;max-height:260px;overflow-y:auto;z-index:9000;box-shadow:0 8px 32px rgba(26,58,107,0.18);font-family:'Sarabun',sans-serif;"></div>
 
 <script src="app.js?v=20261223n"></script>
-<script src="dashboard.js?v=13"></script>
+<script src="dashboard.js?v=14"></script>
 <script src="line-share.js?v=20261223f"></script>
 </body>
 </html>

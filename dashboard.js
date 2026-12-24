@@ -115,8 +115,8 @@
     pops.push({ k, list, title });
     return `<a class="db-num" data-pop="${pops.length - 1}">${n}</a>`;
   }
-  function pickable(d, type, v) {
-    sels.push({ d, type, v });
+  function pickable(d, type, v, rel) {
+    sels.push({ d, type, v, rel });
     return `data-sel="${sels.length - 1}"`;
   }
   const cells = (v, who) => KEYS.map(([k, l]) =>
@@ -170,21 +170,30 @@
         m.map(p => `<tr class="${dimIf(byPerson ? !personOk(f, p) : empty(vals.get(p))).trim()}"><td class="db-pick" ${pickable(d, 'sc', p.name)}>${escHtml(p.name)}</td>${cells(vals.get(p), p.name)}</tr>`).join('') + '</tbody>';
     }).join('');
 
+    // กราฟรุ่น ซ้าย = จอง (ยกมา + ใหม่) ขวา = ปล่อยในเดือน เรียงรุ่นตรงกันสองฝั่ง
     const count = list => list.reduce((o, r) => { const m = modelOf(r); o[m] = (o[m] || 0) + 1; return o; }, {});
-    const full = count(people.flatMap(p => [...p.carry, ...p.nw]));
-    const shown = count(chosen.flatMap(p => [...p.carry, ...p.nw]).filter(r => f && f.type === 'src' ? recOk(f, r) : true));
-    const max = Math.max(1, ...Object.values(full));
-    const bars = Object.entries(full).sort((a, b) => b[1] - a[1]).map(([m]) => {
-      const n = shown[m] || 0;
-      const dim = !n || (f && f.type === 'model' && f.v !== m);
-      return `<div class="db-bar db-pick${dimIf(dim)}" ${pickable(d, 'model', m)}><span>${escHtml(m)}</span><i><b style="width:${n / max * 100}%"></b></i><em>${n}</em></div>`;
-    }).join('');
+    const booked = p => [...p.carry, ...p.nw], released = p => p.rs;
+    const fullBk = count(people.flatMap(booked)), fullRs = count(people.flatMap(released));
+    const models = [...new Set([...Object.keys(fullBk), ...Object.keys(fullRs)])]
+      .sort((a, b) => (fullBk[b] || 0) - (fullBk[a] || 0) || (fullRs[b] || 0) - (fullRs[a] || 0));
+    const max = Math.max(1, ...Object.values(fullBk), ...Object.values(fullRs));
+    const chart = (title, pick, rel) => {
+      const shown = count(chosen.flatMap(pick).filter(r => f && f.type === 'src' ? recOk(f, r) : true));
+      const sum = models.reduce((a, m) => a + (f && f.type === 'model' && f.v !== m ? 0 : shown[m] || 0), 0);
+      const bars = models.map(m => {
+        const n = shown[m] || 0;
+        const dim = !n || (f && f.type === 'model' && f.v !== m);
+        return `<div class="db-bar db-pick${dimIf(dim)}" ${pickable(d, 'model', m, rel)}><span>${escHtml(m)}</span><i><b style="width:${n / max * 100}%"></b></i><em>${n}</em></div>`;
+      }).join('');
+      return `<div class="${rel ? 'db-rel' : 'db-bk'}"><h4>${title} (${sum} คัน)</h4>${bars || '<div class="empty">ไม่มีข้อมูล</div>'}</div>`;
+    };
+    const charts = `<div class="db-charts">${chart('ยอดจองแยกตามรุ่น', booked, false)}${chart('ยอดปล่อยแยกตามรุ่น', released, true)}</div>`;
 
     const kpi = (k, val) => num(val, k, t.list[k], `${(KEYS.find(x => x[0] === k) || [k, 'จองยกมา'])[1]} · ${dept.name}`);
     return `<section class="card db-dept ${d}${sel && sel.d !== d ? ' db-dim' : ''}"><h3>${dept.name}</h3>
       <div class="db-kpis">${KEYS.map(([k, l, small]) => `<div class="${k}">${icon(k)}<em class="db-kv"><strong>${kpi(k, t[k])}</strong><span>${l}${small ? ` <small>${small}</small>` : ''}</span>${k === 'sum' ? `<small class="db-sub">(ยกมา <b>${kpi('carry', t.carry)}</b> + จองใหม่ <b>${kpi('nw', t.nw)}</b>)</small>` : ''}</em></div>`).join('')}</div>
       <div class="db-scroll"><table class="db-table"><thead><tr><th>ทีม / SC</th>${KEYS.map(k => `<th>${k[1]}</th>`).join('')}</tr></thead>${rows || ''}</table></div>
-      <h4>ยอดจองทั้งหมด (แยกตามรุ่น)</h4>${bars || '<div class="empty">ไม่มีข้อมูล</div>'}${sourceHtml(dept, people, f)}</section>`;
+      ${charts}${sourceHtml(dept, people, f)}</section>`;
   }
 
   const table = (heads, rows) => `<div class="db-scroll"><table class="db-list"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${escHtml(c || '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -222,11 +231,13 @@
     const chosen = people.filter(p => filters.every(f => personOk(f, p)));
     const ok = r => filters.every(f => recOk(f, r));
     const teamOf = Object.fromEntries(people.map(p => [p.name, p.team]));
-    const list = newest(chosen.flatMap(p => [...p.carry, ...p.nw]).filter(ok), 'วันที่จอง');
-    const released = chosen.flatMap(p => p.rs).filter(ok).length;
+    const dateKey = x.rel ? 'วันที่ปล่อย' : 'วันที่จอง';
+    const booked = chosen.flatMap(p => [...p.carry, ...p.nw]).filter(ok);
+    const released = chosen.flatMap(p => p.rs).filter(ok);
+    const list = newest(x.rel ? released : booked, dateKey);
     const el = $('dbTip') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'dbTip' }));
-    el.innerHTML = `<header><b>${escHtml(titleOf(x, dept, people))}</b><br>รวมยอดจอง ${list.length} คัน · ปล่อยในเดือน ${released} คัน</header>`
-      + (list.length ? table(['วันที่จอง','ชื่อรุ่นรถ','SC / ทีม'], list.slice(0, 8).map(r => [day(r['วันที่จอง']), carName(r), `${r['ที่ปรึกษาการขาย']} / ${teamOf[r['ที่ปรึกษาการขาย']]}`])) : '')
+    el.innerHTML = `<header><b>${escHtml(titleOf(x, dept, people))}</b><br>รวมยอดจอง ${booked.length} คัน · ปล่อยในเดือน ${released.length} คัน</header>`
+      + (list.length ? table([dateKey,'ชื่อรุ่นรถ','SC / ทีม'], list.slice(0, 8).map(r => [day(r[dateKey]), carName(r), `${r['ที่ปรึกษาการขาย']} / ${teamOf[r['ที่ปรึกษาการขาย']]}`])) : '')
       + (list.length > 8 ? `<p>และอีก ${list.length - 8} คัน</p>` : '');
     // วางข้างเมาส์ ไม่ให้ล้นขอบจอ
     const w = el.offsetWidth, h = el.offsetHeight;
