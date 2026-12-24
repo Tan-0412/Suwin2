@@ -2308,7 +2308,7 @@ function renderSalesDept(dept, allRows, curYM, today, key = 'sales') {
 
   const byModel = (rows, col) => rows.filter(r => _salesNorm(_salesModel1(r) || SALES_OTHER) === _salesNorm(col));
   const counts = p => [...(v.carry ? [p.carry.length] : []), ...cols.map(c => byModel(p.nw,c).length), (v.carry ? p.carry.length : 0) + p.nw.length, ...cols.map(c => byModel(p.rs,c).length), p.rs.length];
-  const classes = [...(v.carry ? ['td-carry'] : []), ...cols.map(()=>'td-bk'), 'td-total', ...cols.map(()=>'td-rs'), 'rs-total-col'];
+  const classes = [...(v.carry ? ['td-carry'] : []), ...cols.map(()=>'td-bk'), v.carry ? 'td-total' : 'td-total nb-total-col', ...cols.map(()=>'td-rs'), 'rs-total-col'];
   const zero = () => classes.map(()=>0);
   const add = (a,b) => a.map((v,i) => v + b[i]);
   const sumCells = vals => vals.map((v,i) => `<td class="${classes[i]} td-num">${v}</td>`).join('');
@@ -2332,7 +2332,7 @@ function renderSalesDept(dept, allRows, curYM, today, key = 'sales') {
       const rsCells = cols.map(c => cell(byModel(p.rs,c), 'td-rs', `ยอดปล่อย · ${c} · ${p.name}`, 'วันที่ปล่อย')).join('');
       tbody += `<tr class="${idx%2===0?'row-odd':'row-even'}"><td class="name-cell">${escHtml(p.name)}</td>`
         + (v.carry ? cell(p.carry, 'td-carry', `ยกมา · ${p.name}`, 'วันที่จอง') : '')
-        + bkCells + cell(v.carry ? [...p.carry, ...p.nw] : p.nw, 'td-total', `${v.totalLabel} · ${p.name}`, 'วันที่จอง')
+        + bkCells + cell(v.carry ? [...p.carry, ...p.nw] : p.nw, v.carry ? 'td-total' : 'td-total nb-total-col', `${v.totalLabel} · ${p.name}`, 'วันที่จอง')
         + rsCells + cell(p.rs, 'rs-total-col', `ยอดปล่อย · ${p.name}`, 'วันที่ปล่อย') + '</tr>';
       sub = add(sub, counts(p));
     });
@@ -2344,8 +2344,8 @@ function renderSalesDept(dept, allRows, curYM, today, key = 'sales') {
   const hdr = cls => cols.length ? cols.map(c => `<th class="${cls}">${escHtml(c).replace(/,/g,',<wbr>')}</th>`).join('') : `<th class="${cls}">—</th>`;
   if (!cols.length) { bodyEl.innerHTML = '<div class="empty">ไม่มีข้อมูลรุ่นรถ (ตรวจสอบคอลัมน์ รุ่นรถ1 ในชีต Model)</div>'; return; }
   bodyEl.innerHTML = `<table class="sum-table sales-table" style="width:100%;min-width:${220 + 48*classes.length}px;" data-capw="${220 + 66*classes.length}"><colgroup><col style="width:${(22000/(220 + 66*classes.length)).toFixed(3)}%;">${classes.map(()=>`<col style="width:${(6600/(220 + 66*classes.length)).toFixed(3)}%;">`).join('')}</colgroup><thead>
-    <tr><th rowspan="2" class="th-carry" style="text-align:left;">ที่ปรึกษาการขาย (SC)</th>${v.carry ? '<th rowspan="2" class="th-bk">ยกมา</th>' : ''}<th colspan="${n}" class="th-bk">จองใหม่ (จองในเดือน)</th><th rowspan="2" class="th-total">${v.totalLabel.replace('รวม', 'รวม<br>')}</th><th colspan="${n+1}" class="th-rs">ปล่อยเดือนนี้</th></tr>
-    <tr>${hdr('th-bk')}${hdr('th-rs')}<th class="th-rs rs-total-col">รวม<br>ปล่อย</th></tr>
+    <tr><th rowspan="2" class="th-carry" style="text-align:left;">ที่ปรึกษาการขาย (SC)</th>${v.carry ? '<th rowspan="2" class="th-bk">ยกมา</th>' : ''}<th colspan="${v.carry ? n : n+1}" class="th-bk">จองใหม่ (จองในเดือน)</th>${v.carry ? `<th rowspan="2" class="th-total">${v.totalLabel.replace('รวม', 'รวม<br>')}</th>` : ''}<th colspan="${n+1}" class="th-rs">ปล่อยเดือนนี้</th></tr>
+    <tr>${hdr('th-bk')}${v.carry ? '' : '<th class="th-bk nb-total-col">รวม<br>จองใหม่</th>'}${hdr('th-rs')}<th class="th-rs rs-total-col">รวม<br>ปล่อย</th></tr>
   </thead><tbody>${tbody}</tbody><tfoot><tr class="row-grand"><td class="name-cell">รวมทั้งหมด</td>${sumCells(grand)}</tr></tfoot></table>`;
 }
 
@@ -2364,6 +2364,7 @@ function printSalesReport(key = 'sales') {
     .sum-table .name-cell{text-align:left;font-weight:600;}
     .sum-table .td-total{background:#d6eaf8!important;font-weight:700;}
     .sum-table .rs-total-col{background:#a9dfbf!important;font-weight:700;}
+    .sum-table thead th.nb-total-col,.sum-table tbody tr:not(.row-team-total) td.nb-total-col{background:#ffe04d!important;}
     .sum-table tbody td.td-carry,.sum-table tbody td.td-bk,.sum-table tbody td.td-total{color:#e60000;}
     .sum-table .td-zero,.sum-table tbody td.td-num.td-zero{color:#999;}
     .sum-table td.name-cell{white-space:nowrap;}
