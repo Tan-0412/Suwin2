@@ -120,7 +120,7 @@
     return `data-sel="${sels.length - 1}"`;
   }
   const cells = (v, who) => KEYS.map(([k, l]) =>
-    `<td class="${k}${v[k] ? '' : ' z'}">${num(v[k], k, v.list[k], `${l} · ${who}`)}</td>`).join('');
+    `<td class="${k}${v[k] ? '' : ' z'}">${num(v[k], k, v.list[k], `${l} · ${who}`)}${k === 'sum' && v.sum ? `<small class="db-br">(${v.carry}+<b class="${v.nw ? '' : 'z'}">${v.nw}</b>)</small>` : ''}</td>`).join('');
 
   function sourceHtml(dept, people, f) {
     const d = dept.suffix, small = d === 'Small', useFc = small && fcReady();
@@ -192,7 +192,8 @@
     const kpi = (k, val) => num(val, k, t.list[k], `${(KEYS.find(x => x[0] === k) || [k, 'จองยกมา'])[1]} · ${dept.name}`);
     return `<section class="card db-dept ${d}${sel && sel.d !== d ? ' db-dim' : ''}"><h3>${dept.name}</h3>
       <div class="db-kpis">${KEYS.map(([k, l, small]) => `<div class="${k}">${icon(k)}<em class="db-kv"><strong>${kpi(k, t[k])}</strong><span>${l}${small ? ` <small>${small}</small>` : ''}</span>${k === 'sum' ? `<small class="db-sub">(ยกมา <b>${kpi('carry', t.carry)}</b> + จองใหม่ <b>${kpi('nw', t.nw)}</b>)</small>` : ''}</em></div>`).join('')}</div>
-      <div class="db-scroll"><table class="db-table"><thead><tr><th>ทีม / SC</th>${KEYS.map(k => `<th>${k[1]}</th>`).join('')}</tr></thead>${rows || ''}</table></div>
+      <div class="db-scroll"><table class="db-table db-sc"><thead><tr><th>ทีม / SC</th>${KEYS.map(k => `<th>${k[1]}</th>`).join('')}</tr></thead>${rows || ''}</table></div>
+      <p class="db-foot">รวมยอดจอง = จองยกมา + จองใหม่ (จองในเดือน)</p>
       ${charts}${sourceHtml(dept, people, f)}</section>`;
   }
 
@@ -288,15 +289,8 @@
     const groups = SALES_DEPTS.map(d => [d, meta.sc.filter(s => (s['ฝ่าย'] || '').includes(d.key))
       .sort((a, b) => (a['ทีม'] || '').localeCompare(b['ทีม'] || '', 'th') || parseInt(a['ลำดับ'] || 99) - parseInt(b['ลำดับ'] || 99))
       .map(s => statsFor(d, s))]);
-    const all = { rs: groups.flatMap(g => g[1]).reduce((a, p) => a + p.rs.length, 0) };
-    const label = thMonth(ym);
-    const tg = allTargets.find(x => x['เดือน'] === label);
-    const goal = tg ? parseInt(tg['เป้าการจำหน่าย']) || 0 : 0;
-    const pct = goal ? Math.round(all.rs / goal * 100) : 0;
-    body.innerHTML = `<div class="card db-goal"><div><span>ปล่อยแล้วรวมสองฝ่าย</span><strong>${all.rs}${goal ? ' / ' + goal : ''} คัน</strong></div>
-      ${goal ? `<i><b style="width:${Math.min(pct, 100)}%"></b></i><div><span>${pct}% ของเป้า</span><strong>${all.rs >= goal ? 'ถึงเป้าแล้ว' : 'ขาดอีก ' + (goal - all.rs) + ' คัน'}</strong></div>` : '<span>ยังไม่ได้ตั้งเป้าของเดือนนี้</span>'}</div>
-      <div class="db-grid">${groups.map(g => deptHtml(...g)).join('')}</div>
-      <p class="db-note">รวมยอดจอง = ยกมา + จองใหม่ · คาดจองและคาดปล่อยมาจากชีทที่แชร์ · คลิกตัวเลขเพื่อดูรายชื่อ คลิกชื่อ SC ทีม รุ่น หรือที่มาเพื่อกรอง</p>`;
+    body.innerHTML = `<div class="db-grid">${groups.map(g => deptHtml(...g)).join('')}</div>
+      <p class="db-note">คาดจองและคาดปล่อยมาจากชีทที่แชร์ · คลิกตัวเลขเพื่อดูรายชื่อ คลิกชื่อ SC ทีม รุ่น หรือที่มาเพื่อกรอง</p>`;
     renderChip(groups);
   }
 })();
