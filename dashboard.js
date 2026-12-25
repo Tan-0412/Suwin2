@@ -5,17 +5,18 @@
   let ym = formatDateInput(new Date()).slice(0, 7);
 
   let fc = null, fcError = '';
+  let big = [], bigError = '';   // คาดจอง/คาดปล่อยรถใหญ่ จากฟอร์ม
   let sel = null;          // ตัวกรองที่คลิกเลือก {d, type: sc|team|model|src, v}
   let pops = [], sels = []; // ข้อมูลของตัวเลข/จุดที่คลิกได้ สร้างใหม่ทุกครั้งที่วาด
   const SRC = [['เพจบริษัท','company'],['เพจส่วนตัว','own'],['Lead TIS',null],['อื่นๆ','other']];
   let fcLoading = null;
   // ใช้คำขอเดิมถ้ากำลังโหลดอยู่ หน้าจะได้ไม่ถูกวาดซ้ำระหว่างแคปภาพ
   function loadForecast() {
-    fcLoading = fcLoading || fetchForecast().finally(() => { fcLoading = null; });
+    fcLoading = fcLoading || Promise.all([fetchForecast(), fetchBig()]).finally(() => { fcLoading = null; });
     return fcLoading;
   }
   // ก่อนแคปรูปส่ง LINE ต้องล้างตัวกรอง ไม่ให้รูปติดสีจาง
-  window.dashForecastReady = async () => { sel = null; closePop(); await loadForecast(); render(); if (fcError) throw new Error('ดึงชีทคาดจองไม่ได้: ' + fcError); };
+  window.dashForecastReady = async () => { sel = null; closePop(); await loadForecast(); render(); if (fcError) throw new Error('ดึงชีทคาดจองไม่ได้: ' + fcError); if (bigError) throw new Error('ดึงคาดจองรถใหญ่ไม่ได้: ' + bigError); };
   async function fetchForecast() {
     try {
       const res = await callGS({ action: 'getForecast' });
@@ -24,6 +25,19 @@
     } catch (e) { fc = null; fcError = e.message; }
     if ($('page-dashboard').classList.contains('active')) render();
   }
+
+  async function fetchBig() {
+    try {
+      const res = await callGS({ action: 'getBigForecast' });
+      if (!Array.isArray(res.data)) throw new Error(res.message || 'Apps Script ยังไม่ได้ Deploy เวอร์ชันใหม่');
+      big = res.data; bigError = '';
+    } catch (e) { bigError = e.message; }
+    if ($('page-dashboard').classList.contains('active')) render();
+  }
+  // รายการล่าสุดของ SC ในเดือนนั้น (แถวท้ายสุด = บันทึกล่าสุด)
+  const bigOf = (name, month) => big.filter(x => _ssKey(x.name) === _ssKey(name) && x.date.startsWith(month)).slice(-1);
+  // ชื่อช่องตัวเลขของแต่ละที่มา (ชีทรถเล็กไม่มี Lead TIS)
+  const srcKey = (s, small) => (SRC.find(x => x[0] === s) || [])[1] || (small || s !== 'Lead TIS' ? null : 'lead');
 
   window.toggleRepMenu = () => $('repMenu').classList.toggle('open');
   const baseSwitch = switchTab;
@@ -34,7 +48,7 @@
     $('tab-reports').classList.toggle('active', isRep);
     $('tab-reports').textContent = (isRep ? $('tab-' + tab).textContent : '📊 รายงาน') + ' ▾';
     if (tab === 'dashboard') { render(); loadForecast(); }
-    else { sel = null; closePop(); $('dbChip')?.remove(); $('dbTip')?.remove(); }
+    else { sel = null; closePop(); closeForm(); $('dbChip')?.remove(); $('dbTip')?.remove(); }
   };
   const baseLoad = loadBookings;
   loadBookings = async function () {
@@ -75,11 +89,12 @@
     const mine = allBookings.filter(r => r['ที่ปรึกษาการขาย'] === name && own(r));
     const inMonth = d => !!d && !!parseThDate(d) && dateMatchMonth(d, ym);
     const monthStart = new Date(ym + '-01T00:00:00').getTime();
-    // คาดจอง/คาดปล่อย จากชีท (มีเฉพาะรถเล็ก) ไม่มีข้อมูล = null
-    const found = dept.suffix === 'Small' && fcReady()
-      ? [...fc.pup, ...fc.mux].filter(x => _ssKey(x.name) === _ssKey(name)) : [];
+    // คาดจอง/คาดปล่อย: รถเล็กจากชีทที่แชร์, รถใหญ่จากฟอร์ม ไม่มีข้อมูล = null
+    const small = dept.suffix === 'Small';
+    const found = !small ? bigOf(name, ym)
+      : fcReady() ? [...fc.pup, ...fc.mux].filter(x => _ssKey(x.name) === _ssKey(name)) : [];
     return {
-      name, team: sc['ทีม'] || '(ไม่ระบุ)', found,
+      name, team: sc['ทีม'] || '(ไม่ระบุ)', found, small,
       carry: mine.filter(r => { const t = parseThDate(r['วันที่จอง']); return t && t < monthStart && (isBK(r['สถานะ']) || isERS(r['สถานะ'])); }),
       nw: mine.filter(r => inMonth(r['วันที่จอง']) && !isCL(r['สถานะ']) && !isEBK(r['สถานะ']) && !isPS(r['สถานะ'])),
       rs: mine.filter(r => inMonth(r['วันที่ปล่อย'])),
@@ -97,7 +112,7 @@
     v.list.sum = [...v.list.carry, ...v.list.nw];
     ['carry', 'nw', 'sum', 'rs', 'cl'].forEach(k => v[k] = v.list[k].length);
     const sheet = k => p.found.length ? p.found.reduce((a, x) => a + x[k], 0) : null;
-    const key = f && f.type === 'src' ? (SRC.find(x => x[0] === f.v) || [])[1] : null;
+    const key = f && f.type === 'src' ? srcKey(f.v, p.small) : null;
     v.ebk = !f || f.type === 'sc' || f.type === 'team' ? sheet('ebk') : key ? sheet(key) : null;
     v.ers = f && (f.type === 'model' || f.type === 'src') ? null : sheet('ers');
     return v;
@@ -129,7 +144,8 @@
     const all = k => chosen.flatMap(p => p[k]).filter(r => recOk(rf, r));
     const carry = all('carry'), nw = all('nw');
     const byPerson = f && (f.type === 'sc' || f.type === 'team');
-    const cards = (title, c, n, sheet) => `<h4>แหล่งที่มา${title}</h4><div class="db-scroll"><table class="db-table db-srct"><thead><tr><th rowspan="2">ที่มา</th><th rowspan="2" class="ey">คาดจอง</th><th colspan="2" class="bk">รวมยอดจอง</th></tr><tr><th class="bk">จองยกมา</th><th class="bk">จองใหม่ <small>(ในเดือน)</small></th></tr></thead><tbody>` + SRC.map(([s, key], i) => {
+    const cards = (title, c, n, sheet) => `<h4>แหล่งที่มา${title}</h4><div class="db-scroll"><table class="db-table db-srct"><thead><tr><th rowspan="2">ที่มา</th><th rowspan="2" class="ey">คาดจอง</th><th colspan="2" class="bk">รวมยอดจอง</th></tr><tr><th class="bk">จองยกมา</th><th class="bk">จองใหม่ <small>(ในเดือน)</small></th></tr></thead><tbody>` + SRC.map(([s], i) => {
+      const key = srcKey(s, small);
       const ebk = key && sheet ? sheet.reduce((a, x) => a + x[key], 0) : '—';
       const cl = c.filter(r => srcOf(r) === s), nl = n.filter(r => srcOf(r) === s);
       const dim = f && f.type === 'src' && f.v !== s ? ' db-dim' : '';
@@ -140,7 +156,11 @@
         + td('bk', nl.length, num(nl.length, 'nw', nl, `จองใหม่${title} · ${s}`)) + '</tr>';
     }).join('') + '</tbody></table></div>';
 
-    if (!small) return cards('', carry, nw, null);
+    if (!small) {
+      const rows = rf ? [] : chosen.flatMap(p => p.found);
+      return cards('', carry, nw, rows.length ? rows : null)
+        + (bigError ? `<p class="db-note">ดึงคาดจองไม่ได้: ${escHtml(bigError)}</p>` : '');
+    }
     // คาดจองจากชีท: เลือก SC/ทีม = เฉพาะคนนั้น, เลือกรุ่น = ชีทไม่ได้แยกรุ่น จึงไม่แสดง
     const sheet = k => !useFc || rf ? null : byPerson ? fc[k].filter(x => chosen.some(p => _ssKey(p.name) === _ssKey(x.name))) : fc[k];
     const note = useFc ? `คาดจอง: ${escHtml(fc.period.replace('ช่วงระหว่างวันที่', '').trim())}`
@@ -190,7 +210,7 @@
     const charts = `<div class="db-charts">${chart('ยอดจองแยกตามรุ่น', booked, false)}${chart('ยอดปล่อยแยกตามรุ่น', released, true)}</div>`;
 
     const kpi = (k, val) => num(val, k, t.list[k], `${(KEYS.find(x => x[0] === k) || [k, 'จองยกมา'])[1]} · ${dept.name}`);
-    return `<section class="card db-dept ${d}${sel && sel.d !== d ? ' db-dim' : ''}"><h3>${dept.name}</h3>
+    return `<section class="card db-dept ${d}${sel && sel.d !== d ? ' db-dim' : ''}"><h3>${dept.name}${d === 'Small' ? '' : ' <button type="button" class="db-fcbtn" data-fcform data-html2canvas-ignore>+ บันทึกคาดจอง/คาดปล่อย</button>'}</h3>
       <div class="db-kpis">${KEYS.map(([k, l, small]) => `<div class="${k}">${icon(k)}<em class="db-kv"><strong>${kpi(k, t[k])}</strong><span>${l}${small ? ` <small>${small}</small>` : ''}</span>${k === 'sum' ? `<small class="db-sub">(ยกมา <b>${kpi('carry', t.carry)}</b> + จองใหม่ <b>${kpi('nw', t.nw)}</b>)</small>` : ''}</em></div>`).join('')}</div>
       <div class="db-scroll"><table class="db-table db-sc"><thead><tr><th>ทีม / SC</th>${KEYS.map(k => `<th>${k[1]}</th>`).join('')}</tr></thead>${rows || ''}</table></div>
       <p class="db-foot">รวมยอดจอง = จองยกมา + จองใหม่ (จองในเดือน)</p>
@@ -257,7 +277,86 @@
     document.body.appendChild(el);
   }
 
+  // ── ฟอร์มบันทึกคาดจอง/คาดปล่อย รถใหญ่ ──
+  document.head.appendChild(Object.assign(document.createElement('style'), { textContent: `
+    .db-fcbtn{float:right;font:inherit;font-size:13px;padding:4px 10px;border:1px solid #1c3766;border-radius:6px;background:#fff;color:#1c3766;cursor:pointer}
+    #dbForm{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:12px}
+    #dbForm form{background:#fff;color:#222;border-radius:10px;padding:18px;width:100%;max-width:380px;max-height:100%;overflow:auto}
+    #dbForm label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+    #dbForm input,#dbForm select{font:inherit;width:190px;padding:6px;border:1px solid #bbb;border-radius:6px}
+    #dbForm fieldset{border:1px solid #ddd;border-radius:8px;margin:8px 0}
+    #dbForm .msg{min-height:1.4em;margin:6px 0;color:#b42318}
+    #dbForm .msg.good{color:#1f7a33}
+    #dbForm footer{display:flex;justify-content:flex-end;gap:8px}
+    #dbForm footer button{font:inherit;padding:6px 16px;border-radius:6px;border:1px solid #1c3766;background:#fff;color:#1c3766;cursor:pointer}
+    #dbForm footer button[type=submit]{background:#1c3766;color:#fff}
+    #dbForm footer button:disabled{opacity:.45;cursor:default}` }));
+
+  const FIELDS = ['ebk', 'company', 'own', 'lead', 'other', 'ers'];
+  function closeForm() { $('dbForm')?.remove(); }
+  function openForm() {
+    closeForm(); closePop(); hideTip();
+    const dept = SALES_DEPTS.find(d => d.suffix !== 'Small');
+    const names = meta.sc.filter(s => (s['ฝ่าย'] || '').includes(dept.key)).map(s => s['ที่ปรึกษาการขาย']);
+    const input = (name, label) => `<label>${label}<input name="${name}" type="number" min="0" step="1" inputmode="numeric" required></label>`;
+    const el = Object.assign(document.createElement('div'), { id: 'dbForm' });
+    el.innerHTML = `<form><b>บันทึกคาดจอง/คาดปล่อย · ${escHtml(dept.name)}</b>
+      <label>วันที่บันทึก<input name="date" type="date" required value="${formatDateInput(new Date())}"></label>
+      <label>SC<select name="sc" required><option value="">— เลือก —</option>${names.map(n => `<option>${escHtml(n)}</option>`).join('')}</select></label>
+      ${input('ebk', 'คาดจอง')}
+      <fieldset><legend>แหล่งที่มาของคาดจอง</legend>${SRC.map(([s]) => input(srcKey(s, false), s)).join('')}</fieldset>
+      ${input('ers', 'คาดปล่อย')}
+      <p class="msg" role="status"></p>
+      <footer><button type="button" data-close>ปิด</button><button type="submit">บันทึก</button></footer></form>`;
+    document.body.appendChild(el);
+
+    const form = el.querySelector('form'), msg = el.querySelector('.msg'), save = el.querySelector('[type=submit]');
+    const at = n => form.elements[n];
+    let saving = false;
+    const check = () => {
+      const src = SRC.map(([s]) => at(srcKey(s, false)).value);
+      const sum = src.reduce((a, v) => a + Number(v || 0), 0), total = at('ebk').value;
+      const diff = sum - Number(total || 0), filled = total !== '' && src.every(v => v !== '');
+      msg.textContent = total === '' ? '' : diff === 0 ? `รวมแหล่งที่มา ${sum} คัน ตรงกับคาดจอง`
+        : `รวมแหล่งที่มา ${sum} คัน ${diff < 0 ? 'ขาด' : 'เกิน'} ${Math.abs(diff)} คัน`;
+      msg.classList.toggle('good', diff === 0);
+      save.disabled = saving || !filled || diff !== 0;
+    };
+    // เลือก SC/วันที่ แล้วเติมค่าที่เคยบันทึกของเดือนนั้นให้แก้ต่อ
+    const prefill = () => {
+      const old = at('sc').value && at('date').value ? bigOf(at('sc').value, at('date').value.slice(0, 7))[0] : null;
+      FIELDS.forEach(k => at(k).value = old ? old[k] : '');
+      check();
+    };
+    at('date').onchange = at('sc').onchange = prefill;
+    form.oninput = e => { if (!['date', 'sc'].includes(e.target.name)) check(); };
+    el.querySelector('[data-close]').onclick = closeForm;
+    form.onsubmit = async e => {
+      e.preventDefault();
+      check();
+      if (save.disabled) return;
+      const date = at('date').value;
+      const data = { action: 'saveBigForecast', date, name: at('sc').value };
+      FIELDS.forEach(k => data[k] = at(k).value);
+      saving = true; save.disabled = true;
+      msg.classList.remove('good'); msg.textContent = 'กำลังบันทึก…';
+      try {
+        const res = await callGS(data);
+        if (!res.ok) throw new Error(res.error || res.message || 'Apps Script ยังไม่ได้ Deploy เวอร์ชันใหม่');
+        if (fcLoading) await fcLoading;
+        await fetchBig();
+        ym = date.slice(0, 7); sel = null; render();
+        closeForm();
+      } catch (err) {
+        saving = false; check();
+        msg.classList.remove('good'); msg.textContent = 'บันทึกไม่สำเร็จ: ' + err.message;
+      }
+    };
+    check();
+  }
+
   $('dbBody').addEventListener('click', e => {
+    if (e.target.closest('[data-fcform]')) return openForm();
     const p = e.target.closest('[data-pop]');
     if (p) { hideTip(); return openPop(pops[p.dataset.pop]); }
     const s = e.target.closest('[data-sel]');
@@ -290,7 +389,7 @@
       .sort((a, b) => (a['ทีม'] || '').localeCompare(b['ทีม'] || '', 'th') || parseInt(a['ลำดับ'] || 99) - parseInt(b['ลำดับ'] || 99))
       .map(s => statsFor(d, s))]);
     body.innerHTML = `<div class="db-grid">${groups.map(g => deptHtml(...g)).join('')}</div>
-      <p class="db-note">คาดจองและคาดปล่อยมาจากชีทที่แชร์ · คลิกตัวเลขเพื่อดูรายชื่อ คลิกชื่อ SC ทีม รุ่น หรือที่มาเพื่อกรอง</p>`;
+      <p class="db-note">คาดจองและคาดปล่อย: รถเล็กมาจากชีทที่แชร์ รถใหญ่มาจากฟอร์ม · คลิกตัวเลขเพื่อดูรายชื่อ คลิกชื่อ SC ทีม รุ่น หรือที่มาเพื่อกรอง</p>`;
     renderChip(groups);
   }
 })();
