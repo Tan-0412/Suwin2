@@ -5,7 +5,7 @@
   let ym = formatDateInput(new Date()).slice(0, 7);
 
   let fc = null, fcError = '';
-  let big = [], bigError = '';   // คาดจอง/คาดปล่อยรถใหญ่ จากฟอร์ม
+  let big = [], bigError = '', bigReady = false;   // คาดจอง/คาดปล่อยรถใหญ่ จากฟอร์ม
   let sel = null;          // ตัวกรองที่คลิกเลือก {d, type: sc|team|model|src, v}
   let pops = [], sels = []; // ข้อมูลของตัวเลข/จุดที่คลิกได้ สร้างใหม่ทุกครั้งที่วาด
   const SRC = [['เพจบริษัท','company'],['เพจส่วนตัว','own'],['Lead TIS',null],['อื่นๆ','other']];
@@ -30,7 +30,7 @@
     try {
       const res = await callGS({ action: 'getBigForecast' });
       if (!Array.isArray(res.data)) throw new Error(res.message || 'Apps Script ยังไม่ได้ Deploy เวอร์ชันใหม่');
-      big = res.data; bigError = '';
+      big = res.data; bigError = ''; bigReady = true;
     } catch (e) { bigError = e.message; }
     if ($('page-dashboard').classList.contains('active')) render();
   }
@@ -111,7 +111,7 @@
     const v = { list: { carry: pick('carry'), nw: pick('nw'), rs: pick('rs'), cl: pick('cl') } };
     v.list.sum = [...v.list.carry, ...v.list.nw];
     ['carry', 'nw', 'sum', 'rs', 'cl'].forEach(k => v[k] = v.list[k].length);
-    const sheet = k => p.found.length ? p.found.reduce((a, x) => a + x[k], 0) : null;
+    const sheet = k => p.found.length ? p.found.reduce((a, x) => a + x[k], 0) : !p.small && bigReady ? 0 : null;
     const key = f && f.type === 'src' ? srcKey(f.v, p.small) : null;
     v.ebk = !f || f.type === 'sc' || f.type === 'team' ? sheet('ebk') : key ? sheet(key) : null;
     v.ers = f && (f.type === 'model' || f.type === 'src') ? null : sheet('ers');
@@ -158,7 +158,7 @@
 
     if (!small) {
       const rows = rf ? [] : chosen.flatMap(p => p.found);
-      return cards('', carry, nw, rows.length ? rows : null)
+      return cards('', carry, nw, !rf && bigReady ? rows : null)
         + (bigError ? `<p class="db-note">ดึงคาดจองไม่ได้: ${escHtml(bigError)}</p>` : '');
     }
     // คาดจองจากชีท: เลือก SC/ทีม = เฉพาะคนนั้น, เลือกรุ่น = ชีทไม่ได้แยกรุ่น จึงไม่แสดง
